@@ -1,0 +1,5 @@
+{
+  "name": "Bharat Express — Indian Railway Simulator",
+  "description": "3D Indian Railway train simulator featuring the Delhi Junction (DLI) to Gorakhpur Junction (GKP) corridor with multiple locomotives, dynamic weather, stations, and cab controls.",
+  "requestFramePermissions": []
+}
