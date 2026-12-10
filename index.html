@@ -1,0 +1,1035 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0b1219" />
+  <title>LocoPilot Simulator India — Indian Railway Simulator</title>
+  <meta name="description" content="3D Indian Railway train simulator featuring the Delhi Junction (DLI) to Gorakhpur Junction (GKP) corridor with multiple locomotives, dynamic weather, stations, and cab controls." />
+  <meta property="og:title" content="LocoPilot Simulator India — Indian Railway Simulator" />
+  <meta property="og:description" content="3D Indian Railway train simulator featuring the Delhi Junction (DLI) to Gorakhpur Junction (GKP) corridor with multiple locomotives, dynamic weather, stations, and cab controls." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Rajdhani:wght@600;700&display=swap" />
+  <link rel="stylesheet" href="./style.css" />
+  <style>
+    html, body { background: #040914; color: #f4f7fb; font-family: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; margin: 0; width: 100%; height: 100%; overflow: hidden; }
+    .boot-overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 50% 35%, #0d1f3d 0%, #050b17 62%, #02050c 100%); font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif; }
+    #splash-screen { z-index: 200; }
+    #loading-screen { z-index: 190; }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- PREMIUM SPLASH SCREEN -->
+  <section id="splash-screen" class="boot-overlay splash-screen" aria-label="LocoPilot Simulator India Splash">
+    <div class="boot-grid-bg" aria-hidden="true"></div>
+    <div class="boot-glow-orb" aria-hidden="true"></div>
+    <div class="splash-stage">
+      <div class="splash-emblem-wrap" aria-hidden="true">
+        <div class="splash-ring-outer"></div>
+        <div class="splash-ring-inner"></div>
+        <svg class="splash-loco-svg" viewBox="0 0 140 140" width="112" height="112" fill="none">
+          <defs>
+            <linearGradient id="locoGold" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#fde68a"/>
+              <stop offset="50%" stop-color="#f5c518"/>
+              <stop offset="100%" stop-color="#d97706"/>
+            </linearGradient>
+            <linearGradient id="locoBlue" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#38bdf8"/>
+              <stop offset="100%" stop-color="#1d4ed8"/>
+            </linearGradient>
+          </defs>
+          <!-- 25kV OHE Contact Wire & Diamond Pantograph -->
+          <line x1="22" y1="14" x2="118" y2="14" stroke="#38bdf8" stroke-width="1.6" stroke-opacity="0.65" stroke-dasharray="4 3"/>
+          <polyline points="56,34 70,15 84,34" stroke="url(#locoGold)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+          <polyline points="52,34 88,34" stroke="#93c5fd" stroke-width="2" stroke-linecap="round"/>
+          <!-- Locomotive Body Silhouette -->
+          <path d="M40 42 C40 36 45 34 52 34 L88 34 C95 34 100 36 100 42 L104 92 C104 97 100 100 94 100 L46 100 C40 100 36 97 36 92 Z" fill="#0d1b32" stroke="url(#locoBlue)" stroke-width="2.4"/>
+          <!-- Roof Marker Lamp -->
+          <rect x="63" y="29" width="14" height="5" rx="2.5" fill="url(#locoGold)"/>
+          <!-- Split Cab Windshields -->
+          <rect x="44" y="45" width="22" height="17" rx="3" fill="#081224" stroke="#60a5fa" stroke-width="1.6"/>
+          <rect x="74" y="45" width="22" height="17" rx="3" fill="#081224" stroke="#60a5fa" stroke-width="1.6"/>
+          <line x1="48" y1="58" x2="62" y2="49" stroke="#93c5fd" stroke-width="1.2" stroke-opacity="0.5"/>
+          <line x1="78" y1="58" x2="92" y2="49" stroke="#93c5fd" stroke-width="1.2" stroke-opacity="0.5"/>
+          <!-- Central Nose Stripe & Gold Accent -->
+          <path d="M38 72 L70 67 L102 72 L103 80 L70 75 L37 80 Z" fill="url(#locoGold)"/>
+          <!-- Twin High-Intensity Headlights -->
+          <circle cx="50" cy="87" r="5" fill="#fef08a" stroke="#f59e0b" stroke-width="1.4"/>
+          <circle cx="90" cy="87" r="5" fill="#fef08a" stroke="#f59e0b" stroke-width="1.4"/>
+          <circle cx="50" cy="87" r="2.2" fill="#ffffff"/>
+          <circle cx="90" cy="87" r="2.2" fill="#ffffff"/>
+          <!-- Central Coupler & Buffer Beam -->
+          <rect x="62" y="83" width="16" height="8" rx="2" fill="#1e293b" stroke="#64748b" stroke-width="1.4"/>
+          <path d="M46 100 L94 100 L98 106 L42 106 Z" fill="#1e3a5f" stroke="#38bdf8" stroke-width="1.2"/>
+          <!-- Converging Steel Tracks -->
+          <line x1="48" y1="106" x2="26" y2="128" stroke="#94a3b8" stroke-width="2.6" stroke-linecap="round"/>
+          <line x1="92" y1="106" x2="114" y2="128" stroke="#94a3b8" stroke-width="2.6" stroke-linecap="round"/>
+          <line x1="41" y1="112" x2="99" y2="112" stroke="url(#locoGold)" stroke-width="1.8" stroke-opacity="0.7"/>
+          <line x1="34" y1="119" x2="106" y2="119" stroke="#38bdf8" stroke-width="1.6" stroke-opacity="0.55"/>
+          <line x1="28" y1="126" x2="112" y2="126" stroke="#38bdf8" stroke-width="1.5" stroke-opacity="0.35"/>
+        </svg>
+      </div>
+
+      <div class="splash-kicker">INDIAN RAILWAYS TRACTION DIVISION</div>
+      <h1 class="splash-title">LOCOPILOT SIMULATOR <span class="splash-accent">INDIA</span></h1>
+      <p class="splash-sub">Delhi Junction (DLI) to Gorakhpur Junction (GKP) • Broad Gauge Simulation</p>
+      <div class="splash-rail-pulse" aria-hidden="true"><span></span></div>
+    </div>
+  </section>
+
+  <!-- UNOBSTRUCTED LIVE 3D LOADING SCREEN -->
+  <section id="loading-screen" class="boot-overlay loading-screen live-backdrop" aria-label="Loading Simulator">
+    <div class="loading-top-corner">
+      <div class="loading-brand-badge">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="4" y="3" width="16" height="14" rx="3"/>
+          <line x1="4" y1="11" x2="20" y2="11"/>
+          <line x1="8" y1="21" x2="6" y2="17"/>
+          <line x1="16" y1="21" x2="18" y2="17"/>
+        </svg>
+        <span>LOCOPILOT SIMULATOR INDIA</span>
+      </div>
+      <span class="loading-corridor-tag" id="loading-route-tag">DLI → GKP • 724.1 KM</span>
+    </div>
+
+    <div class="loading-bottom-dock">
+      <div id="loading-3d-stage" class="loading-3d-stage" aria-hidden="true"></div>
+      <div class="loading-dock-bar-wrap">
+        <div class="loading-telemetry-row">
+          <span id="loading-status" class="loading-status">Initializing Game Engine...</span>
+          <strong id="loading-pct" class="loading-pct">0%</strong>
+        </div>
+        <div class="loading-progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="loading-progressbar">
+          <div id="loading-progress-fill" class="loading-progress-fill"></div>
+        </div>
+        <div class="loading-foot-note">25kV AC OHE Electrified Broad Gauge • Live Station Yard Backdrop</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PORTRAIT ORIENTATION PROMPT (SVG ONLY, ZERO EMOJIS) -->
+  <div id="rotate-overlay" class="rotate-overlay hidden">
+    <div class="rotate-card">
+      <div class="rotate-icon" aria-hidden="true">
+        <svg viewBox="0 0 48 48" width="44" height="44" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="8" y="16" width="26" height="16" rx="3" />
+          <path d="M12 10a16 16 0 0 1 24 4" />
+          <polyline points="32 14 36 14 36 10" />
+        </svg>
+      </div>
+      <h2>Rotate to Landscape</h2>
+      <p>LocoPilot Simulator India is engineered for mobile landscape railway cab operation.</p>
+    </div>
+  </div>
+
+  <!-- MAIN MENU OVERLAY (LIVE 3D LOCOMOTIVE SHOWCASE VISIBLE ON LEFT) -->
+  <section id="route-menu" class="route-menu">
+    <div class="menu-hero-watermark" aria-hidden="true">
+      <span class="mhw-kicker">LOCOPILOT SIMULATOR INDIA</span>
+      <strong class="mhw-route">LOCO PILOT • INDIAN RAILWAYS</strong>
+      <small class="mhw-sub">Live 3D Yard &amp; Traction Showcase</small>
+    </div>
+
+    <div class="route-modal">
+      <header class="route-header">
+        <div class="route-top-strip">
+          <div class="route-brand-pill">
+            <svg class="menu-india-flag" viewBox="0 0 36 24" width="28" height="19" role="img" aria-label="Indian national flag">
+  <rect x="1" y="1" width="34" height="22" rx="2" fill="#fff" stroke="#dbeafe" stroke-width=".6"/>
+  <path d="M1.5 1.5H34.5V8.5H1.5Z" fill="#FF9933"/>
+  <path d="M1.5 15.5H34.5V22.5H1.5Z" fill="#138808"/>
+  <circle cx="18" cy="12" r="3.1" fill="none" stroke="#000080" stroke-width=".75"/>
+  <circle cx="18" cy="12" r=".55" fill="#000080"/>
+  <g stroke="#000080" stroke-width=".35">
+    <path d="M18 8.9V15.1M14.9 12H21.1M15.8 9.8L20.2 14.2M20.2 9.8L15.8 14.2"/>
+  </g>
+</svg>
+            <span class="route-badge">LOCOPILOT SIMULATOR INDIA</span>
+          </div>
+          <div class="route-top-actions">
+            <div class="menu-xp-chip" id="menu-xp-chip">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l7.1-1.01L12 2z"/></svg>
+              <span id="menu-xp-val">0 XP</span>
+            </div>
+            <button id="menu-fullscreen-btn" class="icon-btn compact-fs" type="button" title="Toggle Fullscreen">
+              <svg class="fs-icon-enter" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+              <svg class="fs-icon-exit hidden" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+              <span class="fs-label">Fullscreen</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="route-title-row">
+          <div class="route-title-group">
+            <h1 class="route-title" id="menu-route-title">DLI <span class="gold">→</span> GKP</h1>
+            <p class="route-subtitle" id="menu-route-sub">Delhi Junction to Gorakhpur Junction • 12556 Gorakhdham Express</p>
+          </div>
+        </div>
+
+        <div class="route-stats-grid">
+          <div class="stat-pill">
+            <span class="stat-label">CORRIDOR</span>
+            <span class="stat-value gold" id="menu-dist-stat">724.1 km</span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-label">CONSIST</span>
+            <span class="stat-value" id="menu-consist-stat">WAP-4 + 10 ICF</span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-label">MAX SPEED</span>
+            <span class="stat-value grn" id="menu-vmax-stat">110 km/h</span>
+          </div>
+        </div>
+        <p class="menu-route-note" id="menu-route-note">Exact modeled 3D trunk corridor (DLI → GKP) • 11 stops</p>
+      </header>
+
+      <!-- SCROLLABLE 10-ROUTE SELECTOR -->
+      <div class="menu-section-label">
+        <span>SELECT RAILWAY ROUTE</span>
+        <small>10 CORRIDORS</small>
+      </div>
+      <div class="menu-route-strip" id="menu-route-strip"></div>
+
+      <!-- SCROLLABLE 8-TRAIN SELECTOR -->
+      <div class="menu-section-label">
+        <span>SELECT TRACTION &amp; CONSIST</span>
+        <small>8 INDIAN RAILWAYS RAKES</small>
+      </div>
+      <div class="menu-train-strip" id="menu-train-strip">
+        <button class="train-pick-btn active" type="button" data-train="express">
+          <span class="swatch red-cream"></span>
+          <div class="tp-meta">
+            <strong>WAP-4 Express</strong>
+            <small>10 ICF • 110 km/h</small>
+          </div>
+          <span class="tp-lock" data-lock="express">READY</span>
+        </button>
+        <button class="train-pick-btn" type="button" data-train="diesel">
+          <span class="swatch alco-orange"></span>
+          <div class="tp-meta">
+            <strong>WDM-3A Diesel</strong>
+            <small>ALCO • 110 km/h</small>
+          </div>
+          <span class="tp-lock" data-lock="diesel">250 XP</span>
+        </button>
+        <button class="train-pick-btn" type="button" data-train="rajdhani">
+          <span class="swatch wap7-raj"></span>
+          <div class="tp-meta">
+            <strong>WAP-7 Rajdhani</strong>
+            <small>10 LHB • 130 km/h</small>
+          </div>
+          <span class="tp-lock" data-lock="rajdhani">600 XP</span>
+        </button>
+        <button class="train-pick-btn" type="button" data-train="shatabdi">
+          <span class="swatch shatabdi-blue"></span>
+          <div class="tp-meta">
+            <strong>WAP-5 Shatabdi</strong>
+            <small>10 LHB • 150 km/h</small>
+          </div>
+          <span class="tp-lock" data-lock="shatabdi">800 XP</span>
+        </button>
+        <button class="train-pick-btn" type="button" data-train="freight">
+          <span class="swatch wag9-green"></span>
+          <div class="tp-meta">
+            <strong>WAG-9 Freight</strong>
+            <small>14 Wagons • 85 km/h</small>
+          </div>
+          <span class="tp-lock" data-lock="freight">1000 XP</span>
+        </button>
+        <button class="train-pick-btn" type="button" data-train="vande">
+          <span class="swatch vande-blue"></span>
+          <div class="tp-meta">
+            <strong>Vande Bharat</strong>
+            <small>Train 18 • 160 km/h</small>
+          </div>
+          <span class="tp-lock" data-lock="vande">1600 XP</span>
+        </button>
+        <button class="train-pick-btn" type="button" data-train="steam">
+          <span class="swatch wp-steam"></span>
+          <div class="tp-meta">
+            <strong>WP 7200 Steam</strong>
+            <small>Heritage • 90 km/h</small>
+          </div>
+          <span class="tp-lock" data-lock="steam">2200 XP</span>
+        </button>
+        <button class="train-pick-btn" type="button" data-train="local">
+          <span class="swatch emu-purple"></span>
+          <div class="tp-meta">
+            <strong>MEMU / EMU Local</strong>
+            <small>6-Car • 100 km/h</small>
+          </div>
+          <span class="tp-lock" data-lock="local">2800 XP</span>
+        </button>
+      </div>
+
+      <footer class="route-footer">
+        <button id="start-journey-btn" class="start-btn" type="button">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>
+          <span>START JOURNEY</span>
+        </button>
+        <div class="menu-secondary-grid" id="menu-secondary-grid"></div>
+      </footer>
+    </div>
+  </section>
+
+  <!-- PAUSE MENU & SETTINGS OVERLAY -->
+  <div id="pause-overlay" class="pause-overlay hidden">
+    <!-- MAIN PAUSE SCREEN (Resume | Restart Journey | Settings | Main Menu | Exit) -->
+    <div id="pause-main-view" class="sim-modal pause-main-modal">
+      <div class="sim-modal-head">
+        <span class="route-badge">SIMULATION PAUSED</span>
+        <h2 class="sim-modal-title">LOCOPILOT SIMULATOR INDIA</h2>
+        <p id="pause-consist-label" class="sim-modal-sub">DLI → GKP • 12556 Gorakhdham Express</p>
+      </div>
+
+      <div class="pause-option-list">
+        <button id="resume-btn" class="pause-option-btn primary" type="button">
+          <span class="po-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>
+          </span>
+          <span class="po-text">
+            <strong>RESUME</strong>
+            <small>Return to active locomotive cab</small>
+          </span>
+          <span class="po-arrow">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          </span>
+        </button>
+
+        <button id="pause-restart-btn" class="pause-option-btn" type="button">
+          <span class="po-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><polyline points="3 3 3 8 8 8"/></svg>
+          </span>
+          <span class="po-text">
+            <strong>RESTART JOURNEY</strong>
+            <small>Reset consist at origin platform</small>
+          </span>
+          <span class="po-arrow">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          </span>
+        </button>
+
+        <button id="pause-settings-btn" class="pause-option-btn" type="button">
+          <span class="po-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          </span>
+          <span class="po-text">
+            <strong>SETTINGS</strong>
+            <small>Fullscreen, graphics, sound, HUD, camera &amp; controls</small>
+          </span>
+          <span class="po-arrow">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          </span>
+        </button>
+
+        <button id="pause-route-btn" class="pause-option-btn" type="button">
+          <span class="po-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z"/></svg>
+          </span>
+          <span class="po-text">
+            <strong>MAIN MENU</strong>
+            <small>Select locomotive or review career</small>
+          </span>
+          <span class="po-arrow">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          </span>
+        </button>
+
+        <button id="pause-exit-btn" class="pause-option-btn danger-soft" type="button">
+          <span class="po-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          </span>
+          <span class="po-text">
+            <strong>EXIT</strong>
+            <small>Save career progress &amp; close session</small>
+          </span>
+          <span class="po-arrow">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          </span>
+        </button>
+      </div>
+    </div>
+
+    <!-- TABBED SETTINGS SCREEN (Graphics | Sound | HUD | Camera | Controls | Environment + ENTER FULLSCREEN) -->
+    <div id="pause-settings-view" class="sim-modal settings-modal hidden">
+      <div class="settings-topbar">
+        <div class="settings-title-group">
+          <button id="settings-back-btn" class="icon-btn svg-btn" type="button">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+            <span>Back</span>
+          </button>
+          <div>
+            <span class="route-badge">REAL-TIME CONFIGURATION</span>
+            <h2 class="sim-modal-title sm">SIMULATOR SETTINGS</h2>
+          </div>
+        </div>
+        <button id="settings-fullscreen-btn" class="fs-cta-btn" type="button">
+          <svg class="fs-icon-enter" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+          <svg class="fs-icon-exit hidden" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+          <span class="fs-label">ENTER FULLSCREEN</span>
+        </button>
+      </div>
+
+      <div id="settings-fs-note" class="settings-fs-note hidden"></div>
+
+      <div class="settings-tabs-bar" role="tablist">
+        <button class="stab-btn active" type="button" data-stab="graphics">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+          <span>Graphics</span>
+        </button>
+        <button class="stab-btn" type="button" data-stab="sound">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+          <span>Sound</span>
+        </button>
+        <button class="stab-btn" type="button" data-stab="hud">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 12l4-3"/><line x1="12" y1="6" x2="12" y2="7"/></svg>
+          <span>HUD</span>
+        </button>
+        <button class="stab-btn" type="button" data-stab="camera">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+          <span>Camera</span>
+        </button>
+        <button class="stab-btn" type="button" data-stab="controls">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><circle cx="4" cy="12" r="2"/><circle cx="12" cy="10" r="2"/><circle cx="20" cy="14" r="2"/></svg>
+          <span>Controls</span>
+        </button>
+        <button class="stab-btn" type="button" data-stab="environment">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M17 18a5 5 0 0 0-10 0"/><line x1="12" y1="2" x2="12" y2="9"/><line x1="4.22" y1="10.22" x2="5.64" y2="11.64"/><line x1="1" y1="18" x2="3" y2="18"/><line x1="21" y1="18" x2="23" y2="18"/><line x1="18.36" y1="11.64" x2="19.78" y2="10.22"/><line x1="23" y1="22" x2="1" y2="22"/></svg>
+          <span>Environment</span>
+        </button>
+      </div>
+
+      <div class="settings-body">
+        <!-- TAB 1: GRAPHICS -->
+        <div class="stab-panel" id="stab-graphics">
+          <div class="set-row">
+            <div class="set-meta"><strong>Graphics Quality</strong><small>Resolution scale &amp; render detail</small></div>
+            <div class="seg-group" data-setting="graphicsQuality">
+              <button type="button" data-val="low">LOW</button>
+              <button type="button" data-val="medium" class="active">MEDIUM</button>
+              <button type="button" data-val="high">HIGH</button>
+            </div>
+          </div>
+          <div class="set-row">
+            <div class="set-meta"><strong>Real-time Shadows</strong><small>Dynamic shadows for trains, trees, OHE &amp; flyovers</small></div>
+            <button type="button" class="toggle-pill on" data-toggle="realtimeShadows">ON</button>
+          </div>
+          <div class="set-row">
+            <div class="set-meta"><strong>Shadow Quality</strong><small>Shadow map resolution &amp; distance</small></div>
+            <div class="seg-group" data-setting="shadowQuality">
+              <button type="button" data-val="low">LOW</button>
+              <button type="button" data-val="medium" class="active">MEDIUM</button>
+              <button type="button" data-val="high">HIGH</button>
+            </div>
+          </div>
+          <div class="set-row">
+            <div class="set-meta"><strong>Sunlight</strong><small>Direct daytime directional sunlight</small></div>
+            <button type="button" class="toggle-pill on" data-toggle="sunlightEnabled">ON</button>
+          </div>
+          <div class="set-row">
+            <div class="set-meta"><strong>Sunlight Quality</strong><small>Solar brilliance &amp; atmospheric bounce</small></div>
+            <div class="seg-group" data-setting="sunlightQuality">
+              <button type="button" data-val="low">LOW</button>
+              <button type="button" data-val="high" class="active">HIGH</button>
+            </div>
+          </div>
+          <div class="set-row">
+            <div class="set-meta"><strong>Water Waves</strong><small>Animated surface waves on rivers &amp; Yamuna</small></div>
+            <button type="button" class="toggle-pill on" data-toggle="waterWaves">ON</button>
+          </div>
+          <div class="set-row">
+            <div class="set-meta"><strong>Water Reflections</strong><small>Sky, terrain &amp; sunlight shimmer on water</small></div>
+            <button type="button" class="toggle-pill on" data-toggle="waterReflections">ON</button>
+          </div>
+        </div>
+
+        <!-- TAB 2: SOUND -->
+        <div class="stab-panel hidden" id="stab-sound">
+          <div class="set-row">
+            <div class="set-meta"><strong>Audio</strong><small>Master simulator sound enable / mute</small></div>
+            <button type="button" class="toggle-pill on" data-toggle="audioEnabled">ON</button>
+          </div>
+          <div class="set-row slider-row">
+            <div class="set-meta"><strong>Master Volume</strong><small>Overall simulator audio level</small></div>
+            <div class="slider-ctrl">
+              <input type="range" min="0" max="100" value="85" data-slider="masterVolume" />
+              <span class="vol-val" data-slider-val="masterVolume">85%</span>
+            </div>
+          </div>
+          <div class="set-row slider-row">
+            <div class="set-meta"><strong>Train Sound Volume</strong><small>Engine hum, rail clack &amp; wheel roar</small></div>
+            <div class="slider-ctrl">
+              <input type="range" min="0" max="100" value="85" data-slider="trainVolume" />
+              <span class="vol-val" data-slider-val="trainVolume">85%</span>
+            </div>
+          </div>
+          <div class="set-row slider-row">
+            <div class="set-meta"><strong>Horn Volume</strong><small>Indian Railways multi-channel horns 1–4</small></div>
+            <div class="slider-ctrl">
+              <input type="range" min="0" max="100" value="90" data-slider="hornVolume" />
+              <span class="vol-val" data-slider-val="hornVolume">90%</span>
+            </div>
+          </div>
+          <div class="set-row slider-row">
+            <div class="set-meta"><strong>Ambient Environment Volume</strong><small>Station crowd, rain, thunder &amp; passing trains</small></div>
+            <div class="slider-ctrl">
+              <input type="range" min="0" max="100" value="75" data-slider="ambientVolume" />
+              <span class="vol-val" data-slider-val="ambientVolume">75%</span>
+            </div>
+          </div>
+          <div class="set-row slider-row">
+            <div class="set-meta"><strong>Announcements Volume</strong><small>Station chimes &amp; Hindi/English voice</small></div>
+            <div class="slider-ctrl">
+              <input type="range" min="0" max="100" value="90" data-slider="announcementsVolume" />
+              <span class="vol-val" data-slider-val="announcementsVolume">90%</span>
+            </div>
+          </div>
+          <div class="set-row slider-row">
+            <div class="set-meta"><strong>Sound Effects Volume</strong><small>Air brakes, door hiss &amp; cab alerts</small></div>
+            <div class="slider-ctrl">
+              <input type="range" min="0" max="100" value="80" data-slider="sfxVolume" />
+              <span class="vol-val" data-slider-val="sfxVolume">80%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: HUD -->
+        <div class="stab-panel hidden" id="stab-hud">
+          <div class="set-row slider-row">
+            <div class="set-meta"><strong>HUD Opacity</strong><small>Set to 0% to make the HUD fully transparent</small></div>
+            <div class="slider-ctrl">
+              <input type="range" min="0" max="100" value="96" data-slider="hudOpacity" />
+              <span class="vol-val" data-slider-val="hudOpacity">96%</span>
+            </div>
+          </div>
+          <div class="set-row">
+            <div class="set-meta"><strong>Signal Mast Indicator</strong><small>Show top-left aspect lamp &amp; signal distance</small></div>
+            <button type="button" class="toggle-pill on" data-toggle="showSignalBanner">ON</button>
+          </div>
+          <div class="set-row">
+            <div class="set-meta"><strong>Cab Advisory &amp; Speed Alerts</strong><small>Display overspeed warnings &amp; route approach notices</small></div>
+            <button type="button" class="toggle-pill on" data-toggle="showSpeedAlerts">ON</button>
+          </div>
+        </div>
+
+        <!-- TAB 4: CAMERA -->
+        <div class="stab-panel hidden" id="stab-camera">
+          <div class="set-row">
+            <div class="set-meta"><strong>Dynamic Speed FOV</strong><small>Smooth field-of-view widening at high speed</small></div>
+            <button type="button" class="toggle-pill on" data-toggle="cameraDynamicFov">ON</button>
+          </div>
+          <div class="set-row">
+            <div class="set-meta"><strong>Track Vibration &amp; Rail Shake</strong><small>Subtle cab &amp; chase oscillation on sleepers</small></div>
+            <button type="button" class="toggle-pill on" data-toggle="cameraShake">ON</button>
+          </div>
+          <div class="set-row slider-row">
+            <div class="set-meta"><strong>Camera Look Sensitivity</strong><small>Swipe &amp; drag speed around chase/cab view</small></div>
+            <div class="slider-ctrl">
+              <input type="range" min="40" max="180" value="100" data-slider="cameraSensitivity" />
+              <span class="vol-val" data-slider-val="cameraSensitivity">100%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 5: CONTROLS -->
+        <div class="stab-panel hidden" id="stab-controls">
+          <div class="set-row">
+            <div class="set-meta"><strong>Mechanical Lever &amp; Switch Audio</strong><small>Tactile click sounds on direction, throttle &amp; switches</small></div>
+            <button type="button" class="toggle-pill on" data-toggle="controlSounds">ON</button>
+          </div>
+          <div class="set-row">
+            <div class="set-meta"><strong>Gradual Departure Brake Release</strong><small>Bleed holding brake force smoothly while holding Depart</small></div>
+            <button type="button" class="toggle-pill on" data-toggle="gradualDepartureBleed">ON</button>
+          </div>
+        </div>
+
+        <!-- TAB 6: ENVIRONMENT -->
+        <div class="stab-panel hidden" id="stab-environment">
+          <div class="set-row">
+            <div class="set-meta"><strong>Day-Night Cycle</strong><small>Smooth 24-hour sun, dusk, night &amp; dawn cycle</small></div>
+            <button type="button" class="toggle-pill on" data-toggle="dayNightCycle">ON</button>
+          </div>
+          <div class="set-row">
+            <div class="set-meta"><strong>Cycle Duration</strong><small>Full 24-hour progression speed (default 15m)</small></div>
+            <div class="seg-group" data-setting="dayNightSpeed">
+              <button type="button" data-val="slow">30M</button>
+              <button type="button" data-val="normal" class="active">15M</button>
+              <button type="button" data-val="fast">6M</button>
+            </div>
+          </div>
+          <div class="set-row">
+            <div class="set-meta"><strong>Time of Day</strong><small>Auto starts at 08:00 morning or lock fixed lighting</small></div>
+            <div class="seg-group" data-setting="timeOfDayPreset">
+              <button type="button" data-val="auto" class="active">AUTO</button>
+              <button type="button" data-val="morning">AM</button>
+              <button type="button" data-val="afternoon">NOON</button>
+              <button type="button" data-val="evening">DUSK</button>
+              <button type="button" data-val="night">NIGHT</button>
+            </div>
+          </div>
+          <div class="set-row">
+            <div class="set-meta"><strong>Environment Detail</strong><small>Buildings, skylines, highway traffic &amp; farm density</small></div>
+            <div class="seg-group" data-setting="environmentDetail">
+              <button type="button" data-val="low">LOW</button>
+              <button type="button" data-val="medium" class="active">MEDIUM</button>
+              <button type="button" data-val="high">HIGH</button>
+            </div>
+          </div>
+          <div class="set-row">
+            <div class="set-meta"><strong>Vegetation Density</strong><small>Trees, groves, bushes &amp; trackside plants</small></div>
+            <div class="seg-group" data-setting="vegetationDensity">
+              <button type="button" data-val="low">LOW</button>
+              <button type="button" data-val="medium" class="active">MEDIUM</button>
+              <button type="button" data-val="high">HIGH</button>
+            </div>
+          </div>
+          <div class="set-row">
+            <div class="set-meta"><strong>Cycle Corridor Weather</strong><small id="settings-weather-label">Current: Clear Daylight</small></div>
+            <button id="settings-weather-btn" type="button" class="icon-btn svg-btn">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
+              <span>Cycle Weather</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-footer">
+        <button id="settings-restore-btn" class="icon-btn svg-btn" type="button">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><polyline points="3 3 3 8 8 8"/></svg>
+          <span>Restore Defaults</span>
+        </button>
+        <button id="settings-resume-btn" class="start-btn compact-cta" type="button">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>
+          <span>RESUME</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- MAIN MENU / EXIT CONFIRMATION DIALOG -->
+    <div id="pause-confirm-view" class="sim-modal confirm-modal hidden">
+      <span class="route-badge" id="confirm-badge">CONFIRM NAVIGATION</span>
+      <h2 class="sim-modal-title sm" id="confirm-title">Return to Main Menu?</h2>
+      <p class="sim-modal-sub" id="confirm-sub">Open the main route &amp; train selection screen. Your saved career &amp; settings remain intact.</p>
+      <div class="confirm-actions">
+        <button id="confirm-cancel-btn" class="icon-btn" type="button">Cancel</button>
+        <button id="confirm-mainmenu-btn" class="start-btn compact-cta" type="button">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3D GAME VIEWPORT -->
+  <main id="game-container" class="game-container">
+    <canvas id="sim-canvas"></canvas>
+
+    <!-- STATION ARRIVAL BANNER -->
+    <div id="arrival-banner" class="arrival-banner hidden">
+      <span class="arrival-tag">STATION ARRIVAL</span>
+      <strong id="arrival-station-name">DELHI JUNCTION (DLI)</strong>
+      <span id="arrival-subtext">Platform 1 • Operate Left / Right Doors for passenger boarding</span>
+    </div>
+
+    <!-- CENTER-SCREEN CIRCULAR RADIAL DOOR HOTBAR (LONG-PRESS LEFT OR RIGHT DOOR) -->
+    <div id="door-radial-hotbar" class="door-radial-hotbar hidden" aria-hidden="true">
+      <div class="radial-backdrop"></div>
+      <div class="radial-wheel" id="radial-wheel">
+        <svg class="radial-svg" viewBox="0 0 280 280" width="280" height="280" aria-hidden="true">
+          <circle cx="140" cy="140" r="130" fill="rgba(10,16,24,0.88)" stroke="rgba(255,255,255,0.16)" stroke-width="2" />
+          <path class="rad-wedge" data-wedge="up" d="M140,140 L48,48 A130,130 0 0,1 232,48 Z" />
+          <path class="rad-wedge" data-wedge="right" d="M140,140 L232,48 A130,130 0 0,1 232,232 Z" />
+          <path class="rad-wedge" data-wedge="down" d="M140,140 L232,232 A130,130 0 0,1 48,232 Z" />
+          <path class="rad-wedge" data-wedge="left" d="M140,140 L48,232 A130,130 0 0,1 48,48 Z" />
+          <line x1="48" y1="48" x2="232" y2="232" stroke="rgba(255,255,255,0.14)" stroke-width="1.5" />
+          <line x1="232" y1="48" x2="48" y2="232" stroke="rgba(255,255,255,0.14)" stroke-width="1.5" />
+        </svg>
+
+        <!-- Directional Option Labels + SVG Door Icons -->
+        <div class="radial-opt opt-up" data-action="close-both">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="8" height="16" rx="1"/><rect x="13" y="4" width="8" height="16" rx="1"/><polyline points="10 12 7 12"/><polyline points="14 12 17 12"/></svg>
+          <strong>CLOSE BOTH</strong>
+        </div>
+        <div class="radial-opt opt-right" data-action="open-right">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="11" height="16" rx="1"/><polyline points="17 9 21 12 17 15"/><line x1="14" y1="12" x2="21" y2="12"/></svg>
+          <strong>OPEN RIGHT</strong>
+        </div>
+        <div class="radial-opt opt-down" data-action="open-both">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="6" height="16" rx="1"/><rect x="16" y="4" width="6" height="16" rx="1"/><polyline points="10 12 14 12"/><polyline points="12 9 9 12 12 15"/><polyline points="12 9 15 12 12 15"/></svg>
+          <strong>OPEN BOTH</strong>
+        </div>
+        <div class="radial-opt opt-left" data-action="open-left">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="10" y="4" width="11" height="16" rx="1"/><polyline points="7 9 3 12 7 15"/><line x1="10" y1="12" x2="3" y2="12"/></svg>
+          <strong>OPEN LEFT</strong>
+        </div>
+
+        <button id="radial-cancel-hub" class="radial-center-hub" type="button">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          <span>CANCEL</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- EXPANDABLE FULL ROUTE PANEL (TRIGGERED BY NEXT STATION — FULL ROUTE) -->
+    <aside id="route-drawer" class="hud-drawer route-drawer hidden" aria-label="Full Route Progress">
+      <div class="drawer-head">
+        <div>
+          <span class="route-badge" id="rd-corridor-badge">CORRIDOR TIMETABLE • DLI → GKP</span>
+          <h3 id="rd-title">Next: Ghaziabad (GZB)</h3>
+        </div>
+        <button id="route-drawer-close" class="drawer-close-btn" type="button" title="Close Route Panel">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="rd-summary-grid">
+        <div class="rd-stat">
+          <small>CURRENT STATION</small>
+          <strong id="rd-current-st">Delhi Junction (DLI)</strong>
+        </div>
+        <div class="rd-stat">
+          <small>NEXT STATION</small>
+          <strong id="rd-next-st">Ghaziabad (GZB) • 20.4 km</strong>
+        </div>
+      </div>
+      <div class="rd-progress-wrap">
+        <div class="rd-progress-labels">
+          <span id="rd-progress-km">0.0 / 724.1 km</span>
+          <strong id="rd-progress-pct">0.0%</strong>
+        </div>
+        <div class="rd-progress-bar">
+          <div class="rd-progress-fill" id="rd-progress-fill"></div>
+        </div>
+      </div>
+      <div class="rd-station-list" id="rd-station-list"></div>
+    </aside>
+
+    <!-- QUICK SWITCH TRAIN DRAWER (TRIGGERED BY TOP-RIGHT SWITCH TRAIN ICON) -->
+    <aside id="switch-train-drawer" class="hud-drawer switch-drawer hidden" aria-label="Switch Train Consist">
+      <div class="drawer-head">
+        <div>
+          <span class="route-badge">ACTIVE LOCOMOTIVE &amp; RAKE</span>
+          <h3>Switch Train Consist</h3>
+        </div>
+        <button id="switch-drawer-close" class="drawer-close-btn" type="button" title="Close Train Switcher">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="switch-train-list" id="switch-train-list"></div>
+    </aside>
+
+    <!-- MOBILE LANDSCAPE HUD -->
+    <div id="hud" class="hud hidden">
+      <!-- TOP ROW: SIGNAL MAST (LEFT) | ACTION ICONS + NEXT STATION — FULL ROUTE (RIGHT) -->
+      <div class="hud-top-row">
+        <!-- TOP-LEFT: RAILWAY TRAFFIC SIGNAL INDICATOR -->
+        <div class="h-sig" id="h-sig-card">
+          <div class="sighead" aria-hidden="true">
+            <i id="sig-lamp-r" class="r"></i>
+            <i id="sig-lamp-y" class="y"></i>
+            <i id="sig-lamp-g" class="g active"></i>
+          </div>
+          <div class="sig-text">
+            <div class="sig-meta-line">
+              <small>RAIL SIGNAL</small>
+              <span id="hud-clock-text" class="clock-chip">08:00</span>
+              <span id="h-status-tag" class="ok">ON TIME</span>
+            </div>
+            <div class="sig-main-line">
+              <b id="hud-sig-dist">320 m</b>
+              <span id="hud-sig-state" class="green">Proceed (GREEN)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- TOP-RIGHT: EXACTLY ONE ROUTE TAB + COMPACT SVG ICON BAR -->
+        <div class="h-top-wrap">
+          <div class="h-top-icons">
+            <button id="hud-score" class="hud-icon-pill xp-pill" type="button" title="Career XP">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l7.1-1.01L12 2z"/></svg>
+              <span id="hud-xp-text">0 XP</span>
+            </button>
+
+            <button id="btn-cam-cycle" class="hud-btn svg-hud-btn" type="button" title="Switch Camera Angle">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+              <em id="hud-cam-label">Chase</em>
+            </button>
+
+            <button id="btn-cabin-toggle" class="hud-btn svg-hud-btn" type="button" title="Return to Cabin">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="3"/><line x1="3" y1="12" x2="21" y2="12"/><circle cx="7.5" cy="15" r="1"/><circle cx="16.5" cy="15" r="1"/></svg>
+              <em id="hud-cabin-label">Return to Cabin</em>
+            </button>
+
+            <button id="btn-switch-train" class="hud-btn svg-hud-btn" type="button" title="Switch Train">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="14" rx="3"/><line x1="4" y1="11" x2="20" y2="11"/><line x1="8" y1="21" x2="6" y2="17"/><line x1="16" y1="21" x2="18" y2="17"/><polyline points="15 20 19 20 19 18"/></svg>
+            </button>
+
+            <button id="btn-hud-settings" class="hud-btn svg-hud-btn" type="button" title="Settings">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            </button>
+
+            <button id="hud-pause-btn" class="hud-btn warn-btn svg-hud-btn" type="button" title="Pause">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+            </button>
+          </div>
+
+          <!-- EXACTLY ONE COMPACT ROUTE BUTTON LABELED "NEXT STATION — FULL ROUTE" -->
+          <button id="btn-full-route" class="route-tab-btn" type="button" aria-expanded="false">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="2.5"/><circle cx="19" cy="12" r="2.5"/><line x1="7.5" y1="12" x2="16.5" y2="12"/></svg>
+            <span>NEXT STATION — FULL ROUTE</span>
+            <em id="hud-next-brief">GZB • 20.4 km</em>
+            <svg class="route-chev" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- TOP-CENTER ADVISORY / CROSSING / SPEED ALERT + NEXT LIMIT -->
+      <div class="cab-advisory-row">
+        <div id="cab-advisory-banner" class="cab-advisory-banner">
+          <span id="cab-advisory-text">Raise Pantograph (if electric), hold DEPART 5s &amp; release brake to depart.</span>
+        </div>
+        <div id="hud-next-limit" class="hud-limit-ahead hidden">NEXT 75 km/h • 420 m</div>
+      </div>
+
+      <!-- OPEN CENTER TRACK SIGHTLINE SPACER -->
+      <div class="hud-center-spacer"></div>
+
+      <!-- BOTTOM DECK: LEFT LOCOMOTIVE CONTROLS | CENTER TRIPLE INSTRUMENT METERS | RIGHT TRAIN CONTROLS -->
+      <div class="hud-bottom-row">
+        <!-- LEFT-SIDE LOCOMOTIVE CONTROLS -->
+        <div class="hud-left-deck">
+          <!-- 3-POSITION MECHANICAL DIRECTION LEVER -->
+          <div class="h-lever direction-lever" id="direction-lever" aria-label="Direction Lever">
+            <span class="lv-title">DIR</span>
+            <div class="lv-track dir-track">
+              <div class="lv-detents dir-detents">
+                <span data-dir="1">FWD</span>
+                <span data-dir="0">N</span>
+                <span data-dir="-1">REV</span>
+              </div>
+              <div class="lv-knob dir-knob" id="dir-knob"></div>
+            </div>
+            <div class="lv-lab p" id="lv-dir-label">FWD</div>
+          </div>
+
+          <!-- SINGLE REALISTIC SVG LOCOMOTIVE HORN BUTTON -->
+          <button id="btn-horn" class="cab-horn-btn" type="button" title="Hold for Locomotive Horn (Space)" aria-label="Locomotive Horn">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 13h4l8-5v10l-8-5H3z"/>
+              <path d="M18.5 8.5a5 5 0 0 1 0 7"/>
+              <path d="M21 6a8.5 8.5 0 0 1 0 12"/>
+            </svg>
+            <strong>HORN</strong>
+            <small>HOLD</small>
+          </button>
+
+          <!-- SEPARATE LEFT DOOR, RIGHT DOOR, PANTOGRAPH & TRAIN LIGHTS STACK -->
+          <div class="left-switches-col">
+            <button id="btn-door-left" class="cab-switch-btn" type="button" title="Tap: Toggle Left Doors • Hold: Radial Menu">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="10" y="3" width="11" height="18" rx="1.5"/><polyline points="7 9 3 12 7 15"/><line x1="10" y1="12" x2="3" y2="12"/></svg>
+              <div class="sw-meta">
+                <strong>LEFT DOOR</strong>
+                <small id="lbl-door-left">SHUT</small>
+              </div>
+            </button>
+
+            <button id="btn-door-right" class="cab-switch-btn" type="button" title="Tap: Toggle Right Doors • Hold: Radial Menu">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="11" height="18" rx="1.5"/><polyline points="17 9 21 12 17 15"/><line x1="14" y1="12" x2="21" y2="12"/></svg>
+              <div class="sw-meta">
+                <strong>RIGHT DOOR</strong>
+                <small id="lbl-door-right">SHUT</small>
+              </div>
+            </button>
+
+            <button id="btn-panto" class="cab-switch-btn active" type="button" title="Raise / Lower 25kV Pantograph (P)">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="5" x2="20" y2="5"/><polyline points="8 19 14 12 10 5"/><line x1="6" y1="19" x2="18" y2="19"/></svg>
+              <div class="sw-meta">
+                <strong id="lbl-panto-title">PANTOGRAPH</strong>
+                <small id="lbl-panto-state">25kV DOWN</small>
+              </div>
+            </button>
+
+            <button id="btn-train-lights" class="cab-switch-btn" type="button" title="Toggle Locomotive Headlights &amp; Beam (L)">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 18h6"/>
+                <path d="M10 21h4"/>
+                <path d="M15 14c1.3-1.1 2-2.7 2-4.5a5 5 0 0 0-10 0c0 1.8.7 3.4 2 4.5.6.5 1 1.2 1 2h4c0-.8.4-1.5 1-2z"/>
+                <line x1="12" y1="2" x2="12" y2="3"/>
+                <line x1="4.5" y1="6" x2="5.5" y2="6.8"/>
+                <line x1="19.5" y1="6" x2="18.5" y2="6.8"/>
+              </svg>
+              <div class="sw-meta">
+                <strong>TRAIN LIGHTS</strong>
+                <small id="lbl-train-lights">OFF</small>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <!-- BOTTOM-CENTER INSTRUMENT PANEL: 1. BRAKE METER | 2. SPEED METER | 3. POWER METER -->
+        <div class="hud-center-cluster" aria-label="Locomotive Instrument Panel">
+          <!-- 1. BRAKE METER -->
+          <div class="inst-gauge sub-gauge" id="meter-brake">
+            <svg viewBox="0 0 110 92" class="gauge-svg">
+              <path d="M 16 74 A 42 42 0 1 1 94 74" class="g-arc-bg" />
+              <path id="brake-arc-val" d="M 16 74 A 42 42 0 1 1 94 74" class="g-arc-fill brake-arc" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" />
+              <g id="brake-needle" transform="rotate(-125 55 54)">
+                <line x1="55" y1="54" x2="55" y2="18" class="g-needle" />
+                <circle cx="55" cy="54" r="4.5" class="g-hub" />
+              </g>
+            </svg>
+            <div class="g-readout">
+              <strong id="val-brake-meter">28%</strong>
+              <small id="tag-brake-meter">BRK MIN</small>
+            </div>
+            <span class="g-title">BRAKE</span>
+          </div>
+
+          <!-- 2. SPEED METER -->
+          <div class="inst-gauge main-speed-gauge" id="meter-speed">
+            <canvas id="speed-dial" width="220" height="220"></canvas>
+            <div class="lim-badge" id="hud-limit">110</div>
+            <div id="hud-ebrk-pill" class="ebrk-pill">EMG BRAKE</div>
+            <div id="hud-overspeed-pill" class="overspeed-pill hidden">OVERSPEED 5.0s</div>
+            <span class="g-title main">SPEED</span>
+          </div>
+
+          <!-- 3. POWER METER -->
+          <div class="inst-gauge sub-gauge" id="meter-power">
+            <svg viewBox="0 0 110 92" class="gauge-svg">
+              <path d="M 16 74 A 42 42 0 1 1 94 74" class="g-arc-bg" />
+              <path id="power-arc-val" d="M 16 74 A 42 42 0 1 1 94 74" class="g-arc-fill power-arc" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" />
+              <g id="power-needle" transform="rotate(-125 55 54)">
+                <line x1="55" y1="54" x2="55" y2="18" class="g-needle" />
+                <circle cx="55" cy="54" r="4.5" class="g-hub" />
+              </g>
+            </svg>
+            <div class="g-readout">
+              <strong id="val-power-meter">0%</strong>
+              <small id="tag-power-meter">25kV IDLE</small>
+            </div>
+            <span class="g-title">POWER</span>
+          </div>
+        </div>
+
+        <!-- RIGHT-SIDE TRAIN CONTROLS -->
+        <div class="h-right-deck">
+          <div class="h-actions-col">
+            <!-- RED HOLD TO DEPART BUTTON WITH CIRCULAR SVG PROGRESS INDICATOR -->
+            <button id="btn-depart" class="depart-hold-btn ready" type="button">
+              <svg class="depart-ring-svg" viewBox="0 0 36 36" width="32" height="32" aria-hidden="true">
+                <circle cx="18" cy="18" r="14.5" class="depart-ring-track" />
+                <circle id="depart-ring-arc" cx="18" cy="18" r="14.5" class="depart-ring-progress" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" />
+                <polygon points="15.5,13 23,18 15.5,23" class="depart-ring-play" />
+              </svg>
+              <span class="depart-content">
+                <strong id="depart-title">HOLD TO DEPART</strong>
+                <small id="depart-sub">5.0s brake bleed &amp; clear</small>
+              </span>
+            </button>
+
+            <!-- EMERGENCY BRAKE BUTTON -->
+            <button id="btn-ebrk" class="emg-stop-btn" type="button" title="Toggle Emergency Brake">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+              <span>EMERGENCY BRAKE</span>
+            </button>
+          </div>
+
+          <div class="h-levers-pair">
+            <!-- DEDICATED RELEASE BRAKE BUTTON BESIDE BRAKE LEVER -->
+            <button id="btn-release-brake" class="release-brake-btn" type="button" title="Tap or Hold to Release Brake Pressure (R)">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="8"/>
+                <path d="M12 15V9"/>
+                <polyline points="9 11 12 8 15 11"/>
+              </svg>
+              <strong>RELEASE</strong>
+              <small>BRAKE</small>
+            </button>
+
+            <!-- 3-POSITION SERVICE BRAKE LEVER (N / MNT / INC) -->
+            <div class="h-lever brake-lever" id="brake-lever">
+              <span class="lv-title">BRAKE</span>
+              <div class="lv-track brake-track">
+                <div class="lv-detents brake-detents">
+                  <span>N</span>
+                  <span>MNT</span>
+                  <span>INC</span>
+                </div>
+                <div class="lv-knob brake-knob" id="brake-knob"></div>
+              </div>
+              <div class="lv-lab b" id="lv-brake-label">MNT 28%</div>
+            </div>
+
+            <!-- 5-POSITION THROTTLE LEVER -->
+            <div class="h-lever throttle-lever" id="throttle-lever">
+              <span class="lv-title">POWER</span>
+              <div class="lv-track throttle-track">
+                <div class="lv-detents throttle-detents">
+                  <span>INC</span>
+                  <span>MNT</span>
+                  <span>N</span>
+                  <span>HLD</span>
+                  <span>DEC</span>
+                </div>
+                <div class="lv-knob throttle-knob" id="throttle-knob"></div>
+              </div>
+              <div class="lv-lab" id="lv-throttle-label">N</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // Catch module/network boot failures (including failed relative JS imports on static hosting)
+    // and show a clear retry panel rather than leaving the splash/loading view stuck.
+    (() => {
+      let shown = false;
+      window.__showLocoBootError = (detail) => {
+        if (shown) return;
+        shown = true;
+        const panel = document.createElement('section');
+        panel.setAttribute('role', 'alert');
+        panel.style.cssText = 'position:fixed;inset:auto 4vw 5vh;z-index:100000;max-width:780px;margin:auto;padding:18px;border:1px solid #f87171;border-radius:16px;background:rgba(8,17,32,.97);color:#f8fafc;font:14px system-ui;box-shadow:0 18px 50px #0009';
+        const title = document.createElement('h2');
+        title.textContent = 'Simulator startup failed';
+        title.style.cssText = 'margin:0 0 10px;color:#fecaca;font-size:20px';
+        const text = document.createElement('pre');
+        text.textContent = String(detail || 'Unknown module or network error').slice(0, 1600);
+        text.style.cssText = 'max-height:22vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 12px;padding:10px;border-radius:8px;background:#0006;color:#cbd5e1;font-size:11px';
+        const button = document.createElement('button');
+        button.textContent = 'RETRY LOADING';
+        button.style.cssText = 'min-height:42px;padding:0 18px;border:1px solid #fca5a5;border-radius:10px;background:#b91c1c;color:white;font-weight:800';
+        button.onclick = () => location.reload();
+        panel.append(title, text, button);
+        document.body.appendChild(panel);
+        const loading = document.getElementById('loading-screen');
+        if (loading) loading.classList.remove('hidden', 'is-exiting');
+        const splash = document.getElementById('splash-screen');
+        if (splash) splash.classList.add('hidden');
+      };
+      window.addEventListener('error', (event) => {
+        const target = event.target;
+        const isScriptOrStyle = target && (target.tagName === 'SCRIPT' || target.tagName === 'LINK');
+        if (isScriptOrStyle || (event.filename && /\/js\/main\.js(?:\?|$)/.test(event.filename))) {
+          window.__showLocoBootError(event.message || 'Failed to load an application script or stylesheet.');
+        }
+      }, true);
+      window.addEventListener('unhandledrejection', (event) => {
+        window.__showLocoBootError(event.reason && (event.reason.stack || event.reason.message) || event.reason);
+      });
+    })();
+  </script>
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
