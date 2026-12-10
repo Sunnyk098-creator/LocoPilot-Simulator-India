@@ -1,0 +1,44 @@
+Bharat Express Career/Services Update Notes
+
+Changes applied to the provided current project ZIP:
+- Simulator clock now runs at 24 in-game hours per 15 real minutes, starting at 20:00.
+- Added a service reference catalog UI containing the 12 owner-provided route/service stop lists. The Vaishali 20:00–11:00 example is shown as owner-provided timing.
+- Career destination approach now applies braking protection before the assigned stopping zone.
+- RED signal protection applies emergency braking and a small XP safety deduction; the GKP approach signal aspects were graded earlier to allow more braking distance.
+- Vande Bharat default consist is configured to 17 total cars (15 intermediate cars plus 2 end cars), with its existing range allowing up to 20 total cars.
+- Ride-complete career panel includes an Exit Train / Platform-Train Select button that returns to the existing train selector UI.
+- Existing source files/assets retained; no files were removed.
+
+Important limitation:
+The original project only contains the DLI-GKP world geometry. The added 12-route service catalog is informational metadata, not a full new physical railway-world generation for all 12 geographically distinct routes. Building those route worlds with accurate intervening terrain, stations, mountain sections, and infrastructure requires route geometry and environment data beyond the existing DLI-GKP model. The current build does not falsely claim those alternate 3D routes are fully playable.
+
+Validation:
+All project JavaScript files passed Node syntax checks. This ZIP was not browser/mobile gameplay-tested.
+
+
+Deployment & Gameplay Patch (ChatGPT code edit)
+- Added Vercel static asset allowlist for index.html, style.css, JavaScript modules, public assets, and audio.
+- Added startup diagnostics/retry UI for module, network, and initialization failures instead of falsely dismissing a failed loader.
+- Randomly selects a valid route from the existing route catalog at fresh boot and uses that route's recommended consist.
+- Removed the visible Hold-to-Depart and Release-Brake HUD buttons; kept their underlying control logic, with safe station departure clearance timed automatically.
+- Restyled Emergency Brake as a compact circular SVG control.
+- Replaced sustained overspeed derailment with an XP/safety penalty every 60 seconds while the overspeed condition persists; SPAD violations retain their XP/safety penalties without sudden physical derailment.
+- Note: the existing route catalog currently defines all 10 listed corridors as Delhi-origin routes. No additional non-Delhi routes/station sequences were fabricated.
+- Validation performed: Node syntax checks for all js/*.js and server.js; package build check; vercel.json JSON validation. Live Vercel/browser deployment was not performed.
+
+Visual Brightness + HUD Transparency Update
+- HUD opacity slider now supports the full 0%–100% range. At 0%, the HUD layer is fully transparent; existing HUD controls and settings logic remain in place.
+- Updated persisted HUD opacity validation so 0% is saved and restored rather than clamped back to 55%.
+- Increased daylight exposure and ambient/sun fill modestly while retaining the existing day/night, weather, shadow, and sunlight controls.
+- New game sessions begin with Clear weather for a brighter, less hazy opening environment; the existing weather cycle remains available.
+- Added a restrained saturation lift to batched low-poly model colors so locomotive paint, greenery, and station scenery read more clearly without replacing any models or textures.
+- No gameplay features, route logic, train models, audio files, or assets were removed.
+- Validation: `npm run build`, `npm run lint`, and HUD opacity boundary tests passed. Device/browser visual rendering was not available for this update.
+
+VISUAL UPDATE (Cloud visibility + bright menu + rounded locomotive shells)
+- Improved the procedural sky cloud coverage/threshold so fair and clear presets produce visible cloud formations rather than an almost cloudless shader.
+- Enhanced cloud billows and thin wisps while retaining the weather presets and day/night transition logic.
+- Reworked the main-menu modal into a brighter sky-blue glass style with light buttons; menu actions and layout structure are unchanged.
+- Added a softly bevelled low-poly shell template and applied it to the primary electric locomotive body/cab shell to reduce the blocky cube appearance without replacing locomotive models.
+- Existing routes, gameplay, train controls, audio, settings and assets remain in place.
+- Validation: npm run build, npm run lint and ZIP integrity checks passed. Runtime WebGL/device rendering was not tested in this environment.

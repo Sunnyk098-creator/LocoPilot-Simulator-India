@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>LocoPilot Simulator India</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #07090e;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    /* Full Screen Iframe */
+    #game-frame {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      border: none;
+      display: block;
+      background: #07090e;
+      z-index: 1;
+    }
+
+    /* Liquid Glass Loader Overlay */
+    #loader-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at top, #131b2e 0%, #07090e 100%);
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+    }
+
+    #loader-overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .glass-card {
+      width: min(88vw, 340px);
+      padding: 28px 24px;
+      border-radius: 22px;
+      background: rgba(255, 255, 255, 0.05);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+
+    /* Custom Train Track Spinner */
+    .spinner-wrap {
+      position: relative;
+      width: 58px;
+      height: 58px;
+      margin-bottom: 18px;
+    }
+
+    .spinner-ring {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      border: 3px solid rgba(255, 255, 255, 0.1);
+      border-top-color: #38bdf8;
+      border-right-color: #818cf8;
+      animation: spin 0.9s linear infinite;
+    }
+
+    .spinner-icon {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #e2e8f0;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .title {
+      color: #f8fafc;
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+      margin-bottom: 6px;
+    }
+
+    .subtitle {
+      color: #94a3b8;
+      font-size: 13px;
+      margin-bottom: 18px;
+    }
+
+    /* Smooth Progress Bar */
+    .progress-track {
+      width: 100%;
+      height: 5px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      width: 15%;
+      height: 100%;
+      background: linear-gradient(90deg, #38bdf8, #818cf8);
+      border-radius: 99px;
+      transition: width 0.3s ease;
+    }
+
+    /* Offline / Error State */
+    .retry-btn {
+      display: none;
+      margin-top: 16px;
+      padding: 10px 20px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #38bdf8, #6366f1);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .retry-btn:active {
+      transform: scale(0.97);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Loader Screen -->
+  <div id="loader-overlay">
+    <div class="glass-card">
+      <div class="spinner-wrap">
+        <div class="spinner-ring"></div>
+        <div class="spinner-icon">
+          <!-- Custom Locomotive SVG Icon -->
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="3" width="16" height="14" rx="3"></rect>
+            <path d="M4 11h16"></path>
+            <path d="M12 3v8"></path>
+            <path d="m8 19-2 3"></path>
+            <path d="m18 22-2-3"></path>
+            <path d="M8 15h.01"></path>
+            <path d="M16 15h.01"></path>
+          </svg>
+        </div>
+      </div>
+
+      <div class="title" id="loader-title">LocoPilot Simulator</div>
+      <div class="subtitle" id="loader-status">Loading game & saved progress...</div>
+
+      <div class="progress-track">
+        <div class="progress-fill" id="progress-fill"></div>
+      </div>
+
+      <button class="retry-btn" id="retry-btn" onclick="reloadGame()">Retry Connection</button>
+    </div>
+  </div>
+
+  <!-- Full Screen Game Iframe -->
+  <iframe
+    id="game-frame"
+    src="https://locopilot-simulator-india.vercel.app/"
+    allow="fullscreen; autoplay; gamepad; clipboard-read; clipboard-write; storage-access"
+    allowfullscreen
+    referrerpolicy="origin"
+  ></iframe>
+
+  <script>
+    const iframe = document.getElementById("game-frame");
+    const loader = document.getElementById("loader-overlay");
+    const progressFill = document.getElementById("progress-fill");
+    const statusText = document.getElementById("loader-status");
+    const titleText = document.getElementById("loader-title");
+    const retryBtn = document.getElementById("retry-btn");
+
+    let progress = 15;
+    let isLoaded = false;
+
+    // Smooth fake progress animation until iframe finishes loading
+    const progressTimer = setInterval(() => {
+      if (isLoaded) return;
+      if (progress < 88) {
+        progress += Math.random() * 8;
+        progressFill.style.width = Math.min(progress, 88) + "%";
+      }
+    }, 300);
+
+    // Request Storage Access API (helps modern browsers preserve iframe localStorage)
+    async function ensureStorageAccess() {
+      try {
+        if (document.hasStorageAccess && document.requestStorageAccess) {
+          const hasAccess = await document.hasStorageAccess();
+          if (!hasAccess) {
+            await document.requestStorageAccess();
+          }
+        }
+      } catch (err) {
+        // Silently ignore if browser handles storage automatically
+      }
+    }
+
+    // Hide loader once game finishes loading
+    iframe.addEventListener("load", () => {
+      isLoaded = true;
+      clearInterval(progressTimer);
+      progressFill.style.width = "100%";
+      statusText.textContent = "Ready!";
+
+      setTimeout(() => {
+        loader.classList.add("hidden");
+        iframe.focus();
+      }, 350);
+    });
+
+    // Timeout fallback if network is very slow or offline
+    const timeoutTimer = setTimeout(() => {
+      if (!isLoaded) {
+        titleText.textContent = "Slow Connection";
+        statusText.textContent = "Game is taking longer than usual to load.";
+        retryBtn.style.display = "inline-block";
+      }
+    }, 15000);
+
+    function reloadGame() {
+      isLoaded = false;
+      progress = 15;
+      progressFill.style.width = "15%";
+      titleText.textContent = "LocoPilot Simulator";
+      statusText.textContent = "Reconnecting...";
+      retryBtn.style.display = "none";
+      iframe.src = "https://locopilot-simulator-india.vercel.app/";
+    }
+
+    // Keep local heartbeat in wrapper storage so wrapper session stays active
+    try {
+      localStorage.setItem("wrapper_last_opened", Date.now().toString());
+    } catch (e) {}
+
+    window.addEventListener("DOMContentLoaded", ensureStorageAccess);
+  </script>
+</body>
+</html>
