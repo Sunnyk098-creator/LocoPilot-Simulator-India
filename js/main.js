@@ -1,0 +1,956 @@
+import * as THREE from 'three';
+import { makeAtlas } from './signs.js';
+import { RouteManager } from './route.js';
+import { EnvironmentManager } from './environment.js';
+import { StationManager } from './station.js';
+import { Train } from './train.js';
+import { VandeBharatTrain } from './vande-model.js';
+import { buildSpec } from './consist.js';
+import { TrainController } from './train-controls.js';
+import { CameraController } from './camera.js';
+import { FullscreenManager } from './fullscreen.js';
+import { SettingsManager } from './settings.js';
+import { UIManager } from './ui.js';
+import { CareerManager } from './career.js';
+
+const OVERSPEED_GRACE_SEC = 5.0;
+
+function waitFrames(count = 1) {
+  return new Promise((resolve) => {
+    let left = Math.max(1, count);
+    const step = () => {
+      left -= 1;
+      if (left <= 0) resolve();
+      else requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+}
+
+function waitMs(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+class IndianLocomotiveSimulator {
+  constructor() {
+    this.qualityLevels = ['medium', 'high', 'low'];
+    this.isPaused = false;
+    this.elapsedTime = 0;
+    this.isReady = false;
+
+    // Enforcement & safety telemetry
+    this.overspeedActive = false;
+    this.overspeedCountdown = OVERSPEED_GRACE_SEC;
+    this.overspeedBeepCooldown = 0;
+    this.isDerailed = false;
+    this.derailSettleTimer = 0;
+    this.derailReason = '';
+    this.lastTrackedSignal = null;
+    this.passedSignalIds = new Set();
+    this.cautionWarnedSigId = null;
+    this.honkedCrossings = new Set();
+    this.penalizedCrossings = new Set();
+    this.warnedCrossingId = null;
+    this.announcedZoneKey = null;
+
+    // 3D Vande Bharat loading runner state (reuses single WebGLRenderer via scissor)
+    this.loadingProgress = 0;
+    this.loadingRunner = null;
+    this.loading3dStageEl = null;
+
+    this._menuTargetLook = new THREE.Vector3();
+    this.menuOrbitAngle = 0.19;
+    this.safeDriveRewardTimer = 0;
+    this.animate = this.animate.bind(this);
+  }
+
+  initLoadingRunnerScene() {
+    if (this.loadingRunner) return;
+    const miniScene = new THREE.Scene();
+    const miniCamera = new THREE.PerspectiveCamera(11.5, 6.4, 1, 260);
+    miniCamera.position.set(16, 4.4, 62);
+    miniCamera.lookAt(16, 2.35, 0);
+
+    const sun = new THREE.DirectionalLight(0xfff4dd, 2.2);
+    sun.position.set(18, 28, 34);
+    miniScene.add(sun);
+    const fill = new THREE.HemisphereLight(0xcbe8ff, 0x2a3444, 1.35);
+    miniScene.add(fill);
+
+    // Sleek straight track bed + OHE catenary wire along X axis
+    const railMat = new THREE.MeshStandardMaterial({ color: 0xb6c2cf, metalness: 0.72, roughness: 0.28 });
+    const sleeperMat = new THREE.MeshLambertMaterial({ color: 0x525d6b });
+    const ballastMat = new THREE.MeshLambertMaterial({ color: 0x3b4048 });
+    const ballast = new THREE.Mesh(new THREE.BoxGeometry(170, 0.22, 3.6), ballastMat);
+    ballast.position.set(8, 0.05, 0);
+    miniScene.add(ballast);
+    [-0.84, 0.84].forEach((rz) => {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(170, 0.14, 0.08), railMat);
+      rail.position.set(8, 0.23, rz);
+      miniScene.add(rail);
+    });
+    for (let sx = -76; sx <= 92; sx += 1.8) {
+      const sleeper = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.10, 2.6), sleeperMat);
+      sleeper.position.set(sx, 0.16, 0);
+      miniScene.add(sleeper);
+    }
+    const wire = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.02, 0.02, 170, 6),
+      new THREE.MeshBasicMaterial({ color: 0x7dd3fc })
+    );
+    wire.rotation.z = Math.PI / 2;
+    wire.position.set(8, 6.56, 0);
+    miniScene.add(wire);
+
+    const runnerRoot = new THREE.Group();
+    runnerRoot.rotation.y = -Math.PI / 2; // Align -Z nose toward +X (left -> right across bar)
+    const miniTrain = new VandeBharatTrain(runnerRoot, buildSpec('vande'), 4);
+    miniTrain.setPantoLift(1);
+    miniTrain.place(
+      { cx: () => 0, curv: () => 0, slope: () => 0, y: () => 0, roll: () => 0 },
+      0,
+      1,
+      () => 0,
+      0
+    );
+    miniTrain.group.position.y = 0.26;
+    miniScene.add(runnerRoot);
+
+    this.loading3dStageEl = document.getElementById('loading-3d-stage');
+    this.loadingRunner = { scene: miniScene, camera: miniCamera, root: runnerRoot, train: miniTrain };
+  }
+
+  renderLoadingRunner3D(progressPct = 0) {
+    if (!this.loadingRunner || !this.renderer) return;
+    if (!this.loading3dStageEl) this.loading3dStageEl = document.getElementById('loading-3d-stage');
+    if (!this.loading3dStageEl) return;
+
+    const rect = this.loading3dStageEl.getBoundingClientRect();
+    if (rect.width < 40 || rect.height < 20) return;
+
+    const w = Math.floor(rect.width);
+    const h = Math.floor(rect.height);
+    const x = Math.floor(rect.left);
+    const yBottom = Math.floor(window.innerHeight - rect.bottom);
+
+    const frac = Math.max(0, Math.min(1, progressPct / 100));
+    this.loadingRunner.root.position.x = -10 + frac * 62;
+    this.loadingRunner.camera.aspect = w / h;
+    this.loadingRunner.camera.updateProjectionMatrix();
+
+    const prevAutoClear = this.renderer.autoClear;
+    this.renderer.autoClear = false;
+    this.renderer.setViewport(x, yBottom, w, h);
+    this.renderer.setScissor(x, yBottom, w, h);
+    this.renderer.setScissorTest(true);
+    this.renderer.clearDepth();
+    this.renderer.render(this.loadingRunner.scene, this.loadingRunner.camera);
+    this.renderer.setScissorTest(false);
+    this.renderer.setViewport(0, 0, window.innerWidth, window.innerHeight);
+    this.renderer.autoClear = prevAutoClear;
+  }
+
+  async init(onProgress = null) {
+    const report = async (pct, status) => {
+      this.loadingProgress = pct;
+      if (typeof onProgress === 'function') onProgress(pct, status);
+      await waitFrames(1);
+    };
+
+    await report(10, 'Initializing Game Engine...');
+    this.settingsManager = new SettingsManager();
+    this.careerManager = new CareerManager();
+    const initialSettings = this.settingsManager.getAll();
+
+    this.canvas = document.getElementById('sim-canvas');
+    this.isTouch = matchMedia('(pointer: coarse)').matches;
+    this.renderer = new THREE.WebGLRenderer({
+      canvas: this.canvas,
+      antialias: true,
+      powerPreference: 'high-performance',
+      logarithmicDepthBuffer: true
+    });
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.28;
+    this.renderer.setSize(window.innerWidth, window.innerHeight, false);
+    this.renderer.shadowMap.enabled = initialSettings.realtimeShadows;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(
+      58,
+      window.innerWidth / window.innerHeight,
+      0.3,
+      6500
+    );
+    this.scene.add(this.camera);
+    this.initLoadingRunnerScene();
+
+    // Original Indian Railways sign/decal atlas from signs.js
+    this.atlas = makeAtlas();
+
+    await report(30, 'Initializing Route & Station Network...');
+    this.routeManager = new RouteManager('dli-gkp');
+
+    // Automatically select a valid corridor from the project's existing route
+    // catalog on each fresh boot. No new station sequence or route geometry is
+    // fabricated; the catalog remains the single source of truth.
+    const routeCatalog = this.routeManager.getRoutesCatalog();
+    if (Array.isArray(routeCatalog) && routeCatalog.length > 0) {
+      const selectedRoute = routeCatalog[Math.floor(Math.random() * routeCatalog.length)];
+      if (selectedRoute && selectedRoute.id) this.routeManager.setRoute(selectedRoute.id);
+    }
+
+    await report(50, 'Building Route Environment & Stations...');
+    this.environment = new EnvironmentManager(this.scene, this.camera, this.renderer, this.routeManager, this.atlas, initialSettings);
+    this.stationManager = new StationManager(this.scene, this.routeManager, this.atlas);
+
+    await report(72, 'Preparing Locomotive & Consists...');
+    const recommendedTrainType = this.routeManager.getActiveRoute()?.recommendedTrain || 'express';
+    this.train = new Train(this.scene, this.atlas, this.routeManager, recommendedTrainType);
+    this.trainController = new TrainController();
+    this.trainController.setTrainSpec(this.train.getSpec());
+    this.trainController.setRouteMeta(this.routeManager.getActiveRoute());
+    this.trainController.prepareAnnouncements(this.routeManager.stations.map((s) => s.code));
+    this.trainController.onHornTriggered = () => this.handleHornCompliance();
+    this.cameraController = new CameraController(this.camera, this.canvas, this.routeManager);
+    this.fullscreenManager = new FullscreenManager(() => this.onViewportResize());
+
+    // Begin live backdrop rendering right away so loading screen shows real 3D yard
+    this.isPaused = true;
+    this.isReady = true;
+    this.lastTime = performance.now();
+    this.updateMenuShowcaseCamera(0);
+    this.environment.env.update(0.016, this.environment.hour, this.train.getPosition(), 0);
+    this.environment.env.syncCamera();
+    requestAnimationFrame(this.animate);
+
+    await report(88, 'Preparing Routes & Cab Controls...');
+    this.uiManager = new UIManager({
+      routeManager: this.routeManager,
+      trainController: this.trainController,
+      cameraController: this.cameraController,
+      fullscreenManager: this.fullscreenManager,
+      settingsManager: this.settingsManager,
+      getTrain: () => this.train,
+      careerManager: this.careerManager,
+      onStartJourney: async () => {
+        await this.launchJourneyWithLoader();
+      },
+      onRestartJourney: () => {
+        this.startRideAtOrigin(0);
+      },
+      onCycleQuality: () => this.cycleGraphicsQuality(),
+      onCycleWeather: () => this.environment.cycleWeather(),
+      onToggleSound: () => {
+        const cur = this.settingsManager.getAll().audioEnabled;
+        const updated = this.applySettingsPatch({ audioEnabled: !cur });
+        return updated.audioEnabled;
+      },
+      onSelectTrain: (trainType, spec) => {
+        this.train.rebuildConsist(trainType);
+        this.trainController.setTrainSpec(spec);
+        this.uiManager.syncStatusReadouts();
+      },
+      onSelectRoute: (routeId) => this.switchRoute(routeId),
+      onRotateShowcase: (delta) => { this.menuOrbitAngle = (this.menuOrbitAngle + delta) % (Math.PI * 2); this.updateMenuShowcaseCamera(this.elapsedTime); this.environment.env.syncCamera(); this.renderer.render(this.scene, this.camera); },
+      onTogglePause: (forceState) => {
+        this.isPaused = typeof forceState === 'boolean' ? forceState : !this.isPaused;
+        this.cameraController.setSuppressLook(this.isPaused);
+        if (this.isPaused) this.trainController.stopHorn();
+        return this.isPaused;
+      },
+      onSettingsChanged: (patch) => this.applySettingsPatch(patch),
+      onRestoreDefaults: () => {
+        const defaults = this.settingsManager.restoreDefaults();
+        this.applyAllSettings(defaults, true);
+        return defaults;
+      }
+    });
+
+    // Apply loaded settings immediately on startup & pre-warm sky/scene/shaders
+    this.applyAllSettings(initialSettings, false);
+    this.updateMenuShowcaseCamera(0);
+    this.environment.env.update(0.016, this.environment.hour, this.train.getPosition(), 0);
+    this.environment.env.syncCamera();
+    this.renderer.render(this.scene, this.camera);
+
+    await report(100, 'Finalizing Game Systems...');
+  }
+
+  switchRoute(routeId) {
+    const route = this.routeManager.setRoute(routeId);
+    if (!route) return null;
+    this.stationManager.rebuildForRoute();
+    this.environment.rebuildForRoute(95);
+    const origin = this.routeManager.stations[0];
+    this.train.resetDerailment();
+    this.train.s = (origin ? origin.s : 0) + 8;
+    this.train.bharatTrain.place(this.routeManager, this.train.s, 1, () => 0, 0);
+    this.trainController.setRouteMeta(route);
+    this.trainController.prepareAnnouncements(this.routeManager.stations.map((s) => s.code));
+    this.honkedCrossings.clear();
+    this.penalizedCrossings.clear();
+    this.warnedCrossingId = null;
+    this.announcedZoneKey = null;
+    this.updateMenuShowcaseCamera(this.elapsedTime);
+    this.environment.env.syncCamera();
+    this.renderer.render(this.scene, this.camera);
+    return route;
+  }
+
+  handleHornCompliance() {
+    if (!this.environment || !this.train || this.isPaused || this.isDerailed) return;
+    const crossing = this.environment.getUpcomingCrossing(this.train.s + 10);
+    if (
+      crossing &&
+      crossing.distanceMeters <= 680 &&
+      crossing.distanceMeters >= 4 &&
+      !this.honkedCrossings.has(crossing.id)
+    ) {
+      this.honkedCrossings.add(crossing.id);
+      this.careerManager.awardXp(25);
+      if (this.uiManager) {
+        this.uiManager.setAdvisory(
+          `Horn acknowledged for Level Crossing (${crossing.id}) • +25 XP`,
+          3400
+        );
+      }
+    }
+  }
+
+  updateMenuShowcaseCamera(timeSec = 0) {
+    if (!this.train || !this.camera) return;
+    const locoPos = this.train.getPosition();
+    const swayX = Math.sin(timeSec * 0.28) * 0.28;
+    const swayY = Math.cos(timeSec * 0.22) * 0.10;
+    this.camera.fov = 50;
+    this.camera.near = 0.3;
+    this.camera.updateProjectionMatrix();
+    this._menuTargetLook.set(locoPos.x - 7.8, locoPos.y + 2.75, locoPos.z + 5.0);
+    const orbitRadius = 27.0;
+    const orbit = this.menuOrbitAngle;
+    this.camera.position.set(
+      this._menuTargetLook.x + orbitRadius * Math.sin(orbit) + swayX,
+      this._menuTargetLook.y - 0.20 + swayY,
+      this._menuTargetLook.z - orbitRadius * Math.cos(orbit)
+    );
+    this.camera.lookAt(this._menuTargetLook);
+  }
+
+  startRideAtOrigin(originIndex = 0) {
+    const stations = this.routeManager.stations;
+    const safeIdx = Math.max(0, Math.min(stations.length - 2, originIndex));
+    const origin = stations[safeIdx];
+    const destination = stations[safeIdx + 1];
+    const finalDestination = stations[stations.length - 1];
+    const activeRoute = this.routeManager.getActiveRoute();
+
+    this.routeManager.reset();
+    this.stationManager.resetSignals();
+    this.train.resetDerailment();
+    this.train.s = origin.s + 8;
+    this.train.bharatTrain.place(this.routeManager, this.train.s, 1, () => 0, 0);
+    this.trainController.setTrainSpec(this.train.getSpec());
+    this.trainController.setRouteMeta(activeRoute);
+    this.trainController.resetForStart(origin.code, activeRoute);
+    this.careerManager.beginRide(origin, destination, finalDestination, this.train.trainType);
+
+    this.overspeedActive = false;
+    this.overspeedCountdown = OVERSPEED_GRACE_SEC;
+    this.overspeedBeepCooldown = 0;
+    this.isDerailed = false;
+    this.derailSettleTimer = 0;
+    this.derailReason = '';
+    this.lastTrackedSignal = null;
+    this.passedSignalIds.clear();
+    this.cautionWarnedSigId = null;
+    this.honkedCrossings.clear();
+    this.penalizedCrossings.clear();
+    this.warnedCrossingId = null;
+    this.announcedZoneKey = null;
+
+    this.cameraController.setSuppressLook(false);
+    this.uiManager.showCareerMission(origin, destination);
+    this.uiManager.syncStatusReadouts();
+    this.uiManager.syncCameraUI();
+    this.isPaused = false;
+    this.trainController.ensureAudio();
+    this.trainController.applyAudioSettings(this.settingsManager.getAll());
+    this.onViewportResize();
+  }
+
+  async launchJourneyWithLoader() {
+    const loadingEl = document.getElementById('loading-screen');
+    const progressFill = document.getElementById('loading-progress-fill');
+    const progressBar = document.getElementById('loading-progressbar');
+    const pctEl = document.getElementById('loading-pct');
+    const statusEl = document.getElementById('loading-status');
+
+    const updateCard = (pct, statusText) => {
+      const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+      this.loadingProgress = clamped;
+      if (progressFill) progressFill.style.width = `${clamped}%`;
+      if (progressBar) progressBar.setAttribute('aria-valuenow', String(clamped));
+      if (pctEl) pctEl.textContent = `${clamped}%`;
+      if (statusEl && statusText) statusEl.textContent = statusText;
+    };
+
+    if (loadingEl) {
+      updateCard(8, 'Preparing Locomotive & Consist...');
+      loadingEl.classList.add('live-backdrop');
+      loadingEl.classList.remove('hidden', 'is-exiting');
+    }
+
+    // Unlock Web Audio cleanly within user gesture before buffering tracks
+    this.trainController.ensureAudio();
+    this.trainController.applyAudioSettings(this.settingsManager.getAll());
+
+    await waitMs(140);
+    const activeRoute = this.routeManager.getActiveRoute();
+    const originName = activeRoute?.stations?.[0]?.name || 'Origin Junction';
+    updateCard(34, `Syncing ${originName} Yard & Signals...`);
+    const originIndex = this.careerManager.chooseOrigin(this.routeManager.stations);
+    this.startRideAtOrigin(originIndex);
+    this.isPaused = true; // Hold gameplay physics until fade-out reveals cab HUD
+    this.environment.update(0.016, this.train.s, this.train.getPosition(), 0);
+    this.stationManager.update(0.016, this.elapsedTime, this.train.s);
+    this.updateMenuShowcaseCamera(this.elapsedTime);
+    this.environment.env.syncCamera();
+    await waitFrames(1);
+
+    updateCard(64, 'Buffering Locomotive & Track Audio...');
+    await this.trainController.snd.waitReady(1800);
+
+    updateCard(86, 'Initializing 25kV Cab & Controls...');
+    this.uiManager.syncStatusReadouts();
+    this.uiManager.syncCameraUI();
+    await waitMs(180);
+
+    updateCard(100, 'Ready for Departure');
+    await waitMs(220);
+
+    // Fade and fully remove the loading layer BEFORE revealing the cab HUD.
+    // This prevents the station-arrival banner/HUD text from ghosting through the 100% loader.
+    if (loadingEl) {
+      loadingEl.classList.add('is-exiting');
+      await waitMs(400);
+      loadingEl.classList.add('hidden');
+      loadingEl.classList.remove('is-exiting');
+    }
+
+    if (this.uiManager && this.uiManager.hud) {
+      this.uiManager.hud.classList.remove('hidden');
+    }
+    this.isPaused = false;
+    this.cameraController.setSuppressLook(false);
+  }
+
+  triggerDerailment(reason, xpPenalty = 200) {
+    if (this.isDerailed) return;
+    this.isDerailed = true;
+    this.derailSettleTimer = 2.8;
+    this.derailReason = reason;
+    this.trainController.derailed = true;
+    this.trainController.emergencyBrake = true;
+    this.trainController.brakeStage = 2;
+    this.trainController.heldBrakeLevel = 1.0;
+    this.trainController.tractionDelayTimer = 0;
+    this.trainController.powerLevel = 0;
+    this.trainController.playDerailmentCrash();
+    this.careerManager.failRide(xpPenalty);
+    this.uiManager.setAdvisory(`DERAILMENT: ${reason} (-${xpPenalty} XP)`, 7000);
+    this.uiManager.syncStatusReadouts();
+  }
+
+  applySettingsPatch(patch) {
+    const nextPatch = { ...patch };
+    if (patch.graphicsQuality && patch.shadowQuality === undefined) {
+      nextPatch.shadowQuality = patch.graphicsQuality;
+      if (patch.realtimeShadows === undefined) {
+        nextPatch.realtimeShadows = patch.graphicsQuality !== 'low';
+      }
+    }
+    const updated = this.settingsManager.update(nextPatch);
+    this.applyAllSettings(updated, true);
+    return updated;
+  }
+
+  applyAllSettings(s, allowChunkRefresh = true) {
+    const pixelRatioCaps = this.isTouch
+      ? { high: 1.75, medium: 1.4, low: 1.0 }
+      : { high: 1.75, medium: 1.35, low: 1.0 };
+    const cap = pixelRatioCaps[s.graphicsQuality] || 1.2;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, cap));
+    this.environment.applySettings(s, allowChunkRefresh);
+    this.trainController.applyAudioSettings(s);
+    this.cameraController.applySettings(s);
+    if (this.uiManager && typeof this.uiManager.applyHudSettings === 'function') {
+      this.uiManager.applyHudSettings(s);
+    }
+    this.onViewportResize();
+  }
+
+  cycleGraphicsQuality() {
+    const cur = this.settingsManager.getAll().graphicsQuality;
+    const idx = (this.qualityLevels.indexOf(cur) + 1) % this.qualityLevels.length;
+    const level = this.qualityLevels[idx];
+    this.applySettingsPatch({ graphicsQuality: level });
+    return level;
+  }
+
+  onViewportResize() {
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    if (width <= 0 || height <= 0) return;
+
+    this.camera.aspect = width / height;
+    this.camera.updateProjectionMatrix();
+    const level = this.settingsManager.getAll().graphicsQuality;
+    const pixelRatioCaps = this.isTouch
+      ? { high: 1.75, medium: 1.4, low: 1.0 }
+      : { high: 1.75, medium: 1.35, low: 1.0 };
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pixelRatioCaps[level] || 1.2));
+    this.renderer.setSize(width, height, false);
+  }
+
+  animate(now) {
+    requestAnimationFrame(this.animate);
+
+    const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTime) / 1000));
+    this.lastTime = now;
+
+    if (!this.isPaused) {
+      this.elapsedTime += dt;
+      const insideView = this.cameraController.mode === 'cabin' || this.cameraController.mode === 'coach';
+      const curveCurv = this.routeManager.curv(this.train.s);
+      const speedMps = this.trainController.update(
+        dt,
+        this.train.s,
+        this.environment.env.w.rain,
+        insideView,
+        curveCurv
+      );
+
+      const telemetry = this.routeManager.update(-this.train.s, this.trainController.speedKmh);
+      const nearStation = this.routeManager.getStationNear(this.train.s, 8);
+      const isStopNear = telemetry.distToNextKm < 0.35 || this.trainController.doorsOpen;
+      const upcomingSignal = this.stationManager.getUpcomingSignal(
+        this.train.s + 10,
+        isStopNear,
+        dt,
+        this.trainController.speedKmh
+      );
+
+      // 1. 5-Second Continuous Station Departure Hold Flow
+      const departureState = this.trainController.updateDepartureFlow(dt, nearStation, upcomingSignal, {
+        onRequestStarterClear: (code) => {
+          this.stationManager.clearStarterSignal(code);
+        },
+        onDepartureCleared: (st) => {
+          this.uiManager.setAdvisory(
+            `Departure cleared at ${st.name}! Release brake & notch UP to depart.`,
+            5500
+          );
+        }
+      });
+
+      // 2. SPAD (Passing RED Signal) & Yellow Caution Enforcement (zero forced auto-stop!)
+      const trainFrontS = this.train.s + 10;
+      const stations = this.routeManager.stations;
+      const terminusSt = stations[stations.length - 1];
+      if (this.lastTrackedSignal && this.lastTrackedSignal.id !== upcomingSignal.id && !this.isDerailed) {
+        if (
+          this.lastTrackedSignal.state === 'RED' &&
+          trainFrontS > this.lastTrackedSignal.s - 5 &&
+          !this.passedSignalIds.has(this.lastTrackedSignal.id)
+        ) {
+          this.passedSignalIds.add(this.lastTrackedSignal.id);
+          this.careerManager.deductXp(150);
+          this.careerManager.markUnsafe();
+          this.trainController.playWarningBeep(true);
+          if (this.careerManager.activeRide) {
+            this.careerManager.activeRide.spadCount = (this.careerManager.activeRide.spadCount || 0) + 1;
+          }
+          this.uiManager.setAdvisory('SPAD VIOLATION: Passed RED signal without stopping! (-150 XP)', 6500);
+          // SPAD remains a serious gameplay violation with XP/safety penalties,
+          // but it must not cause a sudden physical derailment. Keep the train
+          // on its track and let the existing signal/braking systems govern recovery.
+        }
+      }
+      this.lastTrackedSignal = upcomingSignal;
+
+      if (
+        !this.isDerailed &&
+        upcomingSignal.state === 'YELLOW' &&
+        upcomingSignal.distanceMeters < 420 &&
+        Math.abs(this.trainController.speedKmh) > 68 &&
+        this.cautionWarnedSigId !== upcomingSignal.id
+      ) {
+        this.cautionWarnedSigId = upcomingSignal.id;
+        this.trainController.playWarningBeep(false);
+        this.uiManager.setAdvisory('YELLOW SIGNAL AHEAD — reduce speed under 65 km/h & prepare to stop.', 4800);
+      }
+
+      // 3. Level Crossing Approach Warning & Horn Compliance Check
+      const upcomingCrossing = this.environment.getUpcomingCrossing(trainFrontS);
+      let crossingWarning = false;
+      if (upcomingCrossing && !this.isDerailed) {
+        if (
+          upcomingCrossing.distanceMeters <= 640 &&
+          upcomingCrossing.distanceMeters >= 6 &&
+          !this.honkedCrossings.has(upcomingCrossing.id)
+        ) {
+          crossingWarning = true;
+          if (this.warnedCrossingId !== upcomingCrossing.id) {
+            this.warnedCrossingId = upcomingCrossing.id;
+            this.trainController.playWarningBeep(false);
+            this.uiManager.setAdvisory(
+              `RAILWAY CROSSING AHEAD (${upcomingCrossing.distanceMeters} m) — Blow HORN`,
+              3600
+            );
+          }
+        }
+      }
+      if (!this.isDerailed && this.environment.levelCrossings) {
+        for (let i = 0; i < this.environment.levelCrossings.length; i++) {
+          const lc = this.environment.levelCrossings[i];
+          if (
+            trainFrontS > lc.s + 16 &&
+            trainFrontS < lc.s + 140 &&
+            !this.honkedCrossings.has(lc.id) &&
+            !this.penalizedCrossings.has(lc.id)
+          ) {
+            this.penalizedCrossings.add(lc.id);
+            this.careerManager.deductXp(50);
+            this.careerManager.markUnsafe();
+            this.trainController.playWarningBeep(true);
+            this.uiManager.setAdvisory(
+              `MISSED LEVEL CROSSING HORN (${lc.id}) — -50 XP safety penalty`,
+              4500
+            );
+          }
+        }
+      }
+
+      // 4. Route-Aware Dynamic Speed Limits + Countdown Timer
+      const limitProfile = this.routeManager.getSpeedLimitProfile(
+        this.train.s,
+        this.trainController.maxSpeedKmh,
+        telemetry.nextStation
+      );
+      const currentLimit = Math.max(20, limitProfile.activeLimitKmh);
+      const absSpeed = Math.abs(this.trainController.speedKmh);
+      if (!this.isDerailed && absSpeed > currentLimit + 5) {
+        const wasActive = this.overspeedActive;
+        this.overspeedActive = true;
+        this.careerManager.markUnsafe();
+        const drainRate = absSpeed > currentLimit + 24 ? 1.8 : 1.0;
+        this.overspeedCountdown = Math.max(0, this.overspeedCountdown - dt * drainRate);
+        this.overspeedBeepCooldown -= dt;
+        if (!wasActive || this.overspeedBeepCooldown <= 0) {
+          this.overspeedBeepCooldown = 0.95;
+          this.trainController.playWarningBeep(true);
+        }
+        this.uiManager.setAdvisory(
+          `OVERSPEED (${Math.round(absSpeed)}/${currentLimit} km/h)! Reduce speed — XP penalty in ${this.overspeedCountdown.toFixed(1)}s`,
+          1500
+        );
+        if (this.overspeedCountdown <= 0) {
+          // Sustained overspeed is penalized, but it never flips/derails the
+          // locomotive as a sudden scripted failure. Deduct once per minute
+          // only while the player remains genuinely above the active limit.
+          this.careerManager.deductXp(200);
+          this.careerManager.markUnsafe();
+          this.uiManager.setAdvisory(`SUSTAINED OVERSPEED — -200 XP. Reduce speed below ${currentLimit} km/h.`, 4200);
+          this.overspeedCountdown = 60;
+        }
+      } else if (!this.isDerailed) {
+        if (this.overspeedActive && absSpeed <= currentLimit + 2) {
+          this.uiManager.setAdvisory('Speed back within permissible section limit.', 2500);
+        }
+        this.overspeedActive = false;
+        this.overspeedCountdown = OVERSPEED_GRACE_SEC;
+        this.overspeedBeepCooldown = 0;
+      }
+
+      // Modest XP for sustained safe driving, once per full minute (no rapid farming).
+      if (!this.isDerailed && !this.overspeedActive && Math.abs(this.trainController.speedKmh) >= 10 && Math.abs(this.trainController.speedKmh) <= currentLimit + 1 && !this.trainController.emergencyBrake) {
+        this.safeDriveRewardTimer += dt;
+        if (this.safeDriveRewardTimer >= 60) {
+          this.safeDriveRewardTimer -= 60;
+          this.careerManager.awardXp(15);
+          this.uiManager.setAdvisory('Safe driving bonus • +15 XP', 2600);
+        }
+      } else { this.safeDriveRewardTimer = 0; }
+
+      if (this.isDerailed && this.derailSettleTimer > 0) {
+        this.derailSettleTimer -= dt;
+        if (this.derailSettleTimer <= 0) {
+          this.isPaused = true;
+          this.uiManager.showCareerRideFailed(this.derailReason);
+        }
+      }
+
+      // 5. Station Approach Guidance, Multi-Leg Stopping Precision & Terminus Completion
+      const ride = this.careerManager.activeRide;
+      if (ride && !ride.completed && !this.isDerailed) {
+        const distToTarget = ride.endS - this.train.s;
+        if (distToTarget <= 2500 && distToTarget > 1200) {
+          const zKey = `${ride.destinationCode}-2500`;
+          if (this.announcedZoneKey !== zKey) {
+            this.announcedZoneKey = zKey;
+            this.uiManager.setAdvisory(`APPROACHING ${ride.destinationCode} — Begin service braking`, 4500);
+          }
+        } else if (distToTarget <= 1200 && distToTarget > 450) {
+          const zKey = `${ride.destinationCode}-1200`;
+          if (this.announcedZoneKey !== zKey) {
+            this.announcedZoneKey = zKey;
+            this.uiManager.setAdvisory(`BRAKE ZONE FOR ${ride.destinationCode} — Reduce speed to 50 km/h`, 4200);
+          }
+        } else if (distToTarget <= 450 && distToTarget >= 20 && absSpeed > 5) {
+          const zKey = `${ride.destinationCode}-450`;
+          if (this.announcedZoneKey !== zKey) {
+            this.announcedZoneKey = zKey;
+            this.uiManager.setAdvisory(`ENTERING PLATFORM (${ride.destinationCode}) — Align at STOP mark`, 4000);
+          }
+        }
+
+        if (this.train.s > ride.endS + 230) {
+          const skippedCode = ride.destinationCode;
+          this.careerManager.deductXp(75);
+          this.trainController.playWarningBeep(true);
+          const nextIdx = stations.findIndex((st) => st.s > this.train.s + 150);
+          if (nextIdx !== -1) {
+            const nextSt = stations[nextIdx];
+            this.careerManager.advanceDestination(nextSt);
+            this.announcedZoneKey = null;
+            this.uiManager.setAdvisory(
+              `STATION OVERSHOT (${skippedCode}) — -75 XP! Next stop updated to ${nextSt.name}.`,
+              6500
+            );
+          } else {
+            this.careerManager.failRide(120);
+            this.isPaused = true;
+            this.uiManager.showCareerRideFailed(`Overshot final destination ${skippedCode}`);
+          }
+        } else if (
+          this.train.s >= ride.endS - 185 &&
+          this.train.s <= ride.endS + 170 &&
+          absSpeed < 1.5
+        ) {
+          const stopErrorM = Math.round(Math.abs(this.train.s - ride.endS));
+          const stopXp = stopErrorM <= 45 ? 100 : stopErrorM <= 120 ? 60 : 25;
+          const curTargetIdx = stations.findIndex((st) => st.code === ride.destinationCode);
+          if (curTargetIdx !== -1 && curTargetIdx < stations.length - 1) {
+            const nextSt = stations[curTargetIdx + 1];
+            this.careerManager.advanceLeg(nextSt, stopXp);
+            this.announcedZoneKey = null;
+            this.uiManager.setAdvisory(
+              `Precision Stop (${stopErrorM}m from mark) • +${stopXp} XP — Next: ${nextSt.name}`,
+              5800
+            );
+            this.uiManager.renderCareer();
+          } else if (this.careerManager.completeRide(stopXp)) {
+            this.trainController.playRideCompleteFanfare();
+            this.uiManager.showCareerRideComplete(ride);
+          }
+        }
+      }
+
+      if (telemetry.nextStation && telemetry.nextStation.s - this.train.s > 100 && telemetry.nextStation.s - this.train.s < 900) {
+        this.trainController.announceApproaching(telemetry.nextStation, this.train.getSpec(), this.train.trainType);
+      }
+
+      const camPos = this.cameraController.getPosition();
+      const inTunnel = Boolean(this.routeManager.getTunnelAt(-camPos.z, 0));
+
+      // Sync Cab Clock directly from Smooth 24-Hour Day-Night Cycle (default 08:00 morning start)
+      const envHour = ((this.environment.hour % 24) + 24) % 24;
+      const hr = Math.floor(envHour);
+      const min = Math.floor((envHour - hr) * 60);
+      const clockStr = `${String(hr).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+
+      const sigDistStr = upcomingSignal.distanceMeters >= 1000
+        ? `${(upcomingSignal.distanceMeters / 1000).toFixed(1)} km`
+        : `${upcomingSignal.distanceMeters} m`;
+
+      this.train.update(dt, speedMps, {
+        headlightOn: this.trainController.headlightOn,
+        wiperOn: this.trainController.wiperOn,
+        pantographUp: this.trainController.pantographUp,
+        leftDoorsOpen: this.trainController.leftDoorsOpen,
+        rightDoorsOpen: this.trainController.rightDoorsOpen,
+        derailed: this.isDerailed,
+        speedKmh: this.trainController.speedKmh,
+        notch: this.trainController.notch,
+        brakePct: this.trainController.brakePct,
+        emergencyBrake: this.trainController.emergencyBrake,
+        maxSpeedKmh: currentLimit,
+        camMode: this.cameraController.mode,
+        rain: this.environment.env.w.rain,
+        fog: this.environment.env.w.vis < 700,
+        night: this.environment.env.night,
+        inTunnel,
+        clockStr,
+        sigAspect: upcomingSignal.aspectNum,
+        sigDistStr,
+        elapsedTime: this.elapsedTime,
+        accel: this.trainController.smoothedAccel
+      });
+
+      this.environment.update(dt, this.train.s, this.train.getPosition(), speedMps, () => {
+        this.trainController.playPassingTrain(insideView);
+      });
+      const nearSt = this.routeManager.getStationNear(this.train.s, 40);
+      const crowdTarget = nearSt ? Math.max(0, 1 - absSpeed / 60) * (insideView ? 0.45 : 0.9) : 0;
+      this.trainController.setStationCrowd(crowdTarget);
+      this.stationManager.update(dt, this.elapsedTime, this.train.s);
+
+      const sNow = this.settingsManager.getAll();
+      const dayExp = sNow.sunlightEnabled ? (sNow.sunlightQuality === 'high' ? 1.32 : 1.25) : 1.08;
+      const targetExp = inTunnel ? 0.78 : dayExp;
+      this.renderer.toneMappingExposure += (targetExp - this.renderer.toneMappingExposure) * Math.min(1, dt * 4);
+
+      this.uiManager.update(
+        telemetry,
+        upcomingSignal,
+        this.elapsedTime,
+        departureState,
+        {
+          active: this.overspeedActive,
+          countdown: this.overspeedCountdown,
+          limit: currentLimit,
+          nextLimitKmh: limitProfile.nextLimitKmh,
+          nextLimitDistM: limitProfile.nextLimitDistM,
+          crossingWarning,
+          clockStr,
+          derailed: this.isDerailed
+        }
+      );
+    }
+
+    const loadingEl = document.getElementById('loading-screen');
+    const isLoadingVisible = Boolean(loadingEl && !loadingEl.classList.contains('hidden'));
+    const isMenuVisible = Boolean(this.uiManager && this.uiManager.routeMenu && !this.uiManager.routeMenu.classList.contains('hidden'));
+
+    if (isLoadingVisible || isMenuVisible) {
+      if (this.isPaused) {
+        this.elapsedTime += dt;
+        this.environment.update(dt, this.train.s, this.train.getPosition(), 0);
+        this.stationManager.update(dt, this.elapsedTime, this.train.s);
+      }
+      this.updateMenuShowcaseCamera(this.elapsedTime);
+    } else if (!this.isPaused) {
+      this.cameraController.update(dt, this.train, this.trainController.speedKmh);
+    }
+
+    this.environment.env.syncCamera();
+    this.renderer.render(this.scene, this.camera);
+
+    if (isLoadingVisible) {
+      this.renderLoadingRunner3D(this.loadingProgress);
+    }
+  }
+}
+
+async function bootSimulator() {
+  if (window.simApp) return;
+
+  const splashEl = document.getElementById('splash-screen');
+  const loadingEl = document.getElementById('loading-screen');
+  const progressFill = document.getElementById('loading-progress-fill');
+  const progressBar = document.getElementById('loading-progressbar');
+  const pctEl = document.getElementById('loading-pct');
+  const statusEl = document.getElementById('loading-status');
+
+  const app = new IndianLocomotiveSimulator();
+  window.simApp = app;
+
+  let displayedPct = 0;
+  const applyLoadingUI = (pct, statusText) => {
+    displayedPct = Math.max(displayedPct, Math.min(100, Math.round(pct)));
+    app.loadingProgress = displayedPct;
+    if (progressFill) progressFill.style.width = `${displayedPct}%`;
+    if (progressBar) progressBar.setAttribute('aria-valuenow', String(displayedPct));
+    if (pctEl) pctEl.textContent = `${displayedPct}%`;
+    if (statusEl && statusText) statusEl.textContent = statusText;
+  };
+
+  const splashShownAt = performance.now();
+  const minSplashMs = 1150;
+  let splashClosed = false;
+
+  const dismissSplash = async () => {
+    if (splashClosed || !splashEl) return;
+    splashClosed = true;
+    splashEl.classList.add('is-exiting');
+    await waitMs(420);
+    splashEl.classList.add('hidden');
+  };
+
+  applyLoadingUI(4, 'Initializing Game Engine...');
+  const elapsedSplash = performance.now() - splashShownAt;
+  if (elapsedSplash < minSplashMs) {
+    await waitMs(minSplashMs - elapsedSplash);
+  }
+  await dismissSplash();
+
+  let stageStartedAt = performance.now();
+  try {
+    await app.init(async (pct, status) => {
+      const sinceLast = performance.now() - stageStartedAt;
+      const minStageMs = 160;
+      if (sinceLast < minStageMs) {
+        await waitMs(minStageMs - sinceLast);
+      }
+      stageStartedAt = performance.now();
+      applyLoadingUI(pct, status);
+    });
+  } catch (err) {
+    console.error('[LocoPilot Simulator India] Initialization error:', err);
+    app.isReady = false;
+    const message = (err && (err.stack || err.message)) ? String(err.stack || err.message) : 'Unknown startup error';
+    applyLoadingUI(Math.min(displayedPct, 94), 'Game initialization failed — check connection and retry');
+    if (loadingEl) {
+      loadingEl.classList.remove('hidden', 'is-exiting');
+      loadingEl.classList.add('boot-error');
+      let panel = loadingEl.querySelector('.boot-error-panel');
+      if (!panel) {
+        panel = document.createElement('section');
+        panel.className = 'boot-error-panel';
+        panel.setAttribute('role', 'alert');
+        const title = document.createElement('h2');
+        title.textContent = 'Unable to initialize the simulator';
+        const detail = document.createElement('pre');
+        detail.className = 'boot-error-detail';
+        detail.textContent = message.slice(0, 1800);
+        const retry = document.createElement('button');
+        retry.type = 'button';
+        retry.className = 'boot-error-retry';
+        retry.textContent = 'RETRY LOADING';
+        retry.addEventListener('click', () => window.location.reload());
+        panel.append(title, detail, retry);
+        loadingEl.appendChild(panel);
+      }
+    }
+    return;
+  }
+
+  applyLoadingUI(100, 'Finalizing Game Systems...');
+  await waitMs(320);
+
+  if (loadingEl) {
+    loadingEl.classList.remove('boot-error');
+    loadingEl.classList.add('is-exiting');
+    await waitMs(440);
+    loadingEl.classList.add('hidden');
+  }
+}
+
+if (document.readyState === 'loading') {
+  window.addEventListener('DOMContentLoaded', bootSimulator, { once: true });
+} else {
+  bootSimulator();
+}
