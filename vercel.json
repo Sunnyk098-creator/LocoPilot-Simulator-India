@@ -21,6 +21,10 @@
     {
       "src": "public/**/*",
       "use": "@vercel/static"
+    },
+    {
+      "src": "js/models/**/*",
+      "use": "@vercel/static"
     }
   ],
   "rewrites": [

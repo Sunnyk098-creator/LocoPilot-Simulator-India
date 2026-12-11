@@ -3444,3 +3444,18 @@ body {
   font-family:"Rajdhani",sans-serif !important; font-size:15px !important;
   font-weight:800 !important; letter-spacing:1.2px !important; color:#eaf4ff !important;
 }
+
+
+/* GLB-backed garage cards: clearer status and restrained surface depth. */
+.loco-garage-overlay .garage-train-card {
+  border-color: rgba(148, 163, 184, .24);
+  background: linear-gradient(145deg, rgba(24, 38, 56, .96), rgba(10, 19, 32, .96));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.045), 0 8px 22px rgba(0,0,0,.18);
+  transition: border-color .18s ease, transform .18s ease, box-shadow .18s ease;
+}
+.loco-garage-overlay .garage-train-card:not(:disabled):hover {
+  transform: translateY(-2px);
+  border-color: rgba(96, 165, 250, .62);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 12px 26px rgba(0,0,0,.25);
+}
+.loco-garage-overlay .garage-train-card.locked { opacity: .62; }
