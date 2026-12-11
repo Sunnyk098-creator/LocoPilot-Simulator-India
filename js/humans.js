@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
-const PI = Math.PI, BASE = new URL('../models/', import.meta.url).href;
+const PI = Math.PI, BASE = new URL('./models/', import.meta.url).href;
 const FILES = [['avaturn', 0, 1.72], ['kurta', 0, 1.7], ['teen', 0, 1.68], ['saree', 1, 1.58], ['hoodie', 1, 1.6], ['south-pair', 1, 1.57]];
 const ROLES = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm', 'LeftUpLeg', 'RightUpLeg', 'LeftLeg', 'RightLeg', 'LeftFoot', 'RightFoot'];
 const clean = (n) => n.replace(/^mixamorig[:_]?/i, '').replace(/_\d+$/, '');

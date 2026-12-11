@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { Batch, Quads, T, batchMat } from './geo.js';
 import { person } from './props.js';
+import { attachRollingStockGLB } from './glb-models.js';
 
 export const RAIL = 0.22;
 const GLASS = 0x18242c, UNDER = 0x232326, BLK = 0x19191c, YEL = 0xe6c11c, RED = 0xb3261e, SIL = 0x9da1a6;
@@ -625,6 +626,7 @@ export class Train {
       if (opts.decals && g.dgeo) lv[0].add(new THREE.Mesh(g.dgeo, A.mat));
       this.v.push({ m, len: g.len, off, type, rev, loco: LOCO_T.has(type) }); off += g.len;
     });
+    this.v.forEach((vehicle, index) => attachRollingStockGLB(vehicle, spec, index));
     this.coach0 = Math.max(0, this.v.findIndex(o => !o.loco));                                   // first coach behind the engines
     this.length = off; this.loco = this.v[0].m; this.locoLen = this.v[0].len;
     this.head = glowSprite(0xfff0c8, 5); this.head.position.set(0, 3.5, -this.locoLen / 2 - .2); this.loco.add(this.head); this.head.visible = false; // headlights default OFF; Train.update enables them only when the player switches them on

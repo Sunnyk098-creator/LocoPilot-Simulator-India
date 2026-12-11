@@ -156,19 +156,19 @@ export function createTrackMaterials() {
       metalness: 0.02
     }),
     railWeb: new THREE.MeshStandardMaterial({
-      color: 0x52392c,
-      roughness: 0.56,
-      metalness: 0.72
+      color: 0x786b5e,
+      roughness: 0.68,
+      metalness: 0.58
     }),
     railCrown: new THREE.MeshStandardMaterial({
-      color: 0xcad3de,
-      roughness: 0.22,
-      metalness: 0.92
+      color: 0xb9c3cc,
+      roughness: 0.31,
+      metalness: 0.82
     }),
     checkRail: new THREE.MeshStandardMaterial({
-      color: 0x6b7280,
-      roughness: 0.36,
-      metalness: 0.84
+      color: 0x858b91,
+      roughness: 0.42,
+      metalness: 0.72
     })
   };
 }
