@@ -1106,11 +1106,11 @@ export class EnvironmentManager {
           }
 
           // Populated Urban Streetscape: Apartments, Commercial Plazas, Railway Colonies, Shops & Homes
-          const frontCount = Math.max(2, Math.round((nearStation ? 4 : 5) * envScale));
+          const frontCount = Math.max(nearStation ? 1 : 2, Math.round((nearStation ? 2 : 5) * envScale));
           for (let i = 0; i < frontCount; i++) {
             const s = c0 + ((i + 0.5) / frontCount) * CH + (r() - 0.5) * 10;
             if (R.getBridgeAt(s, 40)) continue;
-            const rawOff = (sd === hwySideMid && hwyHere) ? (60 + r() * 14) : (16 + r() * 14);
+            const rawOff = nearStation ? (38 + r() * 18) : ((sd === hwySideMid && hwyHere) ? (60 + r() * 14) : (16 + r() * 14));
             const [x, y0, z, rf0] = placeSide(s, rawOff);
             if (rf0 > 0.05 || !isClear(x, s, 10.5)) continue;
             const fpU = footprint(s, rawOff, 8);
@@ -1119,7 +1119,17 @@ export class EnvironmentManager {
             plinth(x, z, fpU, 7);
             const ry = (sd < 0 ? H : -H) + (r() - 0.5) * 0.14;
             const bPick = (Math.abs(idx * 5 + i) + (sd > 0 ? 2 : 0)) % 5;
-            if (bPick === 0) pushRailwayColonyBlock(b, x, y, z, ry, r);
+            // Stations are kept visually open: low-rise railway-colony homes replace
+            // commercial towers/apartment blocks in the immediate station approach.
+            if (nearStation) {
+              if (i % 2 === 0) pushRailwayColonyBlock(b, x, y, z, ry, r);
+              else {
+                const hm = (i % 2 === 0 ? this.house1Proto : this.house2Proto).clone();
+                hm.position.set(x, y, z); hm.rotation.y = ry; hm.scale.setScalar(0.82 + r() * 0.12);
+                hm.traverse((o) => { if (o.isMesh) { o.userData.isHouseClone = true; o.castShadow = this.realtimeShadows; } });
+                g.add(hm);
+              }
+            } else if (bPick === 0) pushRailwayColonyBlock(b, x, y, z, ry, r);
             else if (bPick === 1) pushIndianCommercialComplex(b, q, A, x, y, z, ry, r);
             else if (bPick === 2 && r() < 0.45) {
               const hm = (i % 2 === 0 ? this.house1Proto : this.house2Proto).clone();
@@ -1133,19 +1143,20 @@ export class EnvironmentManager {
             }
           }
 
-          const backCount = Math.max(2, Math.round((urbMid > 0.65 ? 5 : 3) * envScale));
+          const backCount = Math.max(nearStation ? 1 : 2, Math.round((nearStation ? 1 : (urbMid > 0.65 ? 5 : 3)) * envScale));
           for (let i = 0; i < backCount; i++) {
             const s = c0 + ((i + 0.35) / backCount) * CH + (r() - 0.5) * 16;
             if (R.getBridgeAt(s, 50)) continue;
             const off = 50 + (i % 2) * 34 + r() * 28;
             const [x, y, z, rf] = placeSide(s, off);
             if (rf > 0.05 || !isClear(x, s, 13.0)) continue;
-            if (i % 3 === 1) pushIndianCommercialComplex(b, null, A, x, y, z, sd < 0 ? H : -H, r);
+            if (nearStation) pushRailwayColonyBlock(b, x, y, z, sd < 0 ? H : -H, r);
+            else if (i % 3 === 1) pushIndianCommercialComplex(b, null, A, x, y, z, sd < 0 ? H : -H, r);
             else pushIndianApartmentBlock(b, null, A, x, y, z, sd < 0 ? H : -H, r, 1.8);
           }
 
           // Distant Urban Skyline Towers on High/Medium Detail
-          if (this.environmentDetail !== 'low' && urbMid > 0.45) {
+          if (!nearStation && this.environmentDetail !== 'low' && urbMid > 0.45) {
             pushDistantCitySkyline(b, R, c0, c1, sd, placeSide, r);
           }
 
@@ -1304,11 +1315,11 @@ export class EnvironmentManager {
             pushRockyOutcrop(b, x, y, z, 1.0 + r() * 1.2, r);
           }
 
-          const houseCount = Math.max(2, Math.round(3 * envScale));
+          const houseCount = nearStation ? 1 : Math.max(2, Math.round(3 * envScale));
           for (let i = 0; i < houseCount; i++) {
             const s = c0 + ((i + 0.5) / houseCount) * CH + (r() - 0.5) * 18;
             if (R.getBridgeAt(s, 45)) continue;
-            const rawOff = (sd === hwySideMid && hwyHere) ? (60 + r() * 26) : (19 + r() * 34);
+            const rawOff = nearStation ? (48 + r() * 22) : ((sd === hwySideMid && hwyHere) ? (60 + r() * 26) : (19 + r() * 34));
             const [x, y0, z, rf0] = placeSide(s, rawOff);
             if (rf0 > 0.05 || y0 > 7.5 || !isClear(x, s, 10.5)) continue;
             const fpR = footprint(s, rawOff, 7);

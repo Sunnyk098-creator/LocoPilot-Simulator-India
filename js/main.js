@@ -12,6 +12,7 @@ import { FullscreenManager } from './fullscreen.js';
 import { SettingsManager } from './settings.js';
 import { UIManager } from './ui.js';
 import { CareerManager } from './career.js';
+import { configureGLBLoading } from './glb-models.js';
 
 const OVERSPEED_GRACE_SEC = 5.0;
 
@@ -46,6 +47,7 @@ class IndianLocomotiveSimulator {
     this.derailSettleTimer = 0;
     this.derailReason = '';
     this.lastTrackedSignal = null;
+    this.lastSignalCheckFrontS = null;
     this.passedSignalIds = new Set();
     this.cautionWarnedSigId = null;
     this.honkedCrossings = new Set();
@@ -176,6 +178,13 @@ class IndianLocomotiveSimulator {
     this.renderer.setSize(window.innerWidth, window.innerHeight, false);
     this.renderer.shadowMap.enabled = initialSettings.realtimeShadows;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    // Initialize the format decoders against the actual renderer before any
+    // rolling-stock GLB requests are started.
+    await configureGLBLoading(this.renderer).catch((error) => {
+      // Keep the simulator bootable with its existing procedural rolling-stock fallback.
+      console.error('[LocoPilot] GLB decoder initialization failed; procedural vehicles remain available.', error);
+    });
 
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(
@@ -364,6 +373,7 @@ class IndianLocomotiveSimulator {
     this.derailSettleTimer = 0;
     this.derailReason = '';
     this.lastTrackedSignal = null;
+    this.lastSignalCheckFrontS = this.train.s + 10;
     this.passedSignalIds.clear();
     this.cautionWarnedSigId = null;
     this.honkedCrossings.clear();
@@ -479,8 +489,8 @@ class IndianLocomotiveSimulator {
 
   applyAllSettings(s, allowChunkRefresh = true) {
     const pixelRatioCaps = this.isTouch
-      ? { high: 1.75, medium: 1.4, low: 1.0 }
-      : { high: 1.75, medium: 1.35, low: 1.0 };
+      ? { high: 1.8, medium: 1.5, low: 1.1 }
+      : { high: 2.0, medium: 1.6, low: 1.15 };
     const cap = pixelRatioCaps[s.graphicsQuality] || 1.2;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, cap));
     this.environment.applySettings(s, allowChunkRefresh);
@@ -509,8 +519,8 @@ class IndianLocomotiveSimulator {
     this.camera.updateProjectionMatrix();
     const level = this.settingsManager.getAll().graphicsQuality;
     const pixelRatioCaps = this.isTouch
-      ? { high: 1.75, medium: 1.4, low: 1.0 }
-      : { high: 1.75, medium: 1.35, low: 1.0 };
+      ? { high: 1.8, medium: 1.5, low: 1.1 }
+      : { high: 2.0, medium: 1.6, low: 1.15 };
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pixelRatioCaps[level] || 1.2));
     this.renderer.setSize(width, height, false);
   }
@@ -543,10 +553,10 @@ class IndianLocomotiveSimulator {
         this.trainController.speedKmh
       );
 
-      // 1. 5-Second Continuous Station Departure Hold Flow
+      // 1. Station dispatch readiness + short randomized 3–8s departure clearance
       const departureState = this.trainController.updateDepartureFlow(dt, nearStation, upcomingSignal, {
         onRequestStarterClear: (code) => {
-          this.stationManager.clearStarterSignal(code);
+          return this.stationManager.clearStarterSignal(code);
         },
         onDepartureCleared: (st) => {
           this.uiManager.setAdvisory(
@@ -560,25 +570,27 @@ class IndianLocomotiveSimulator {
       const trainFrontS = this.train.s + 10;
       const stations = this.routeManager.stations;
       const terminusSt = stations[stations.length - 1];
-      if (this.lastTrackedSignal && this.lastTrackedSignal.id !== upcomingSignal.id && !this.isDerailed) {
-        if (
-          this.lastTrackedSignal.state === 'RED' &&
-          trainFrontS > this.lastTrackedSignal.s - 5 &&
-          !this.passedSignalIds.has(this.lastTrackedSignal.id)
-        ) {
-          this.passedSignalIds.add(this.lastTrackedSignal.id);
-          this.careerManager.deductXp(150);
-          this.careerManager.markUnsafe();
-          this.trainController.playWarningBeep(true);
-          if (this.careerManager.activeRide) {
-            this.careerManager.activeRide.spadCount = (this.careerManager.activeRide.spadCount || 0) + 1;
+      const previousFrontS = Number.isFinite(this.lastSignalCheckFrontS) ? this.lastSignalCheckFrontS : trainFrontS;
+      if (!this.isDerailed && trainFrontS > previousFrontS) {
+        for (const signal of this.stationManager.trackSignals) {
+          if (
+            signal.state === 'RED' &&
+            previousFrontS <= signal.s &&
+            trainFrontS > signal.s &&
+            !this.passedSignalIds.has(signal.id)
+          ) {
+            this.passedSignalIds.add(signal.id);
+            this.careerManager.deductXp(150);
+            this.careerManager.markUnsafe();
+            this.trainController.playWarningBeep(true);
+            if (this.careerManager.activeRide) {
+              this.careerManager.activeRide.spadCount = (this.careerManager.activeRide.spadCount || 0) + 1;
+            }
+            this.uiManager.setAdvisory('SPAD VIOLATION: Passed RED signal! (-150 XP)', 6500);
           }
-          this.uiManager.setAdvisory('SPAD VIOLATION: Passed RED signal without stopping! (-150 XP)', 6500);
-          // SPAD remains a serious gameplay violation with XP/safety penalties,
-          // but it must not cause a sudden physical derailment. Keep the train
-          // on its track and let the existing signal/braking systems govern recovery.
         }
       }
+      this.lastSignalCheckFrontS = trainFrontS;
       this.lastTrackedSignal = upcomingSignal;
 
       if (

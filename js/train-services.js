@@ -13,5 +13,5 @@ export const TRAIN_SERVICES = [
  {name:'New Delhi – Varanasi Vande Bharat',no:'22436',region:'Delhi – UP',stops:'New Delhi (NDLS) → Kanpur Central (CNB) → Prayagraj Jn (PRYJ) → Varanasi Jn (BSB)'},
  {name:'New Delhi – Darbhanga Bihar Sampark Kranti',no:'12566',region:'Delhi – UP – Bihar',stops:'New Delhi (NDLS) → Kanpur Central (CNB) → Aishbagh Lucknow (ASH) → Gorakhpur Jn (GKP) → Chhapra (CPR) → Hajipur Jn (HJP) → Muzaffarpur Jn (MFP) → Samastipur Jn (SPJ) → Darbhanga Jn (DBG)'},
  {name:'Rajgir – New Delhi Shramjeevi Express',no:'12391',region:'Bihar – UP – Delhi',stops:'Rajgir (RGD) → Bihar Sharif (BEHS) → Patna Jn (PNBE) → Ara (ARA) → Buxar (BXR) → Pt. DDU Jn (DDU) → Varanasi Jn (BSB) → Lucknow (LKO) → Moradabad (MB) → New Delhi (NDLS)'},
- {name:'New Delhi – Gorakhpur Vande Bharat (existing simulator corridor reference)',no:'Model corridor',region:'Delhi – UP',stops:'New Delhi / Delhi → Ghaziabad → Moradabad → Bareilly → Sitapur → Gonda → Basti → Gorakhpur Junction'}
+ {name:'Vande Bharat Express (simulator corridor reference)',no:'Model corridor',region:'North India',stops:'Existing simulator corridor reference'}
 ];

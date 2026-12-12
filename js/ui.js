@@ -17,7 +17,11 @@ const XP_UNLOCKS = {
   freight: 1000,
   vande: 1600,
   steam: 2200,
-  local: 2800
+  local: 2800,
+  duronto: 3200,
+  garib: 3600,
+  tejas: 4000,
+  humsafar: 4400
 };
 
 export class UIManager {
@@ -154,6 +158,7 @@ export class UIManager {
     this.hudClockText = document.getElementById('hud-clock-text');
     this.hudSigDist = document.getElementById('hud-sig-dist');
     this.hudSigState = document.getElementById('hud-sig-state');
+    this.hudDispatchTimer = document.getElementById('hud-dispatch-timer');
 
     this.hudScore = document.getElementById('hud-score');
     this.hudXpText = document.getElementById('hud-xp-text');
@@ -384,7 +389,7 @@ export class UIManager {
 
   renderTrainGarage() {
     if (!this.garageTrainList) return;
-    const order = ['express', 'diesel', 'rajdhani', 'shatabdi', 'freight', 'vande', 'steam', 'local'];
+    const order = ['express', 'diesel', 'rajdhani', 'shatabdi', 'duronto', 'garib', 'tejas', 'humsafar', 'freight', 'vande', 'steam', 'local'];
     const active = this.getTrain ? this.getTrain().trainType : 'express';
     const unlocked = this.career ? this.career.unlockedKeys() : ['express'];
     this.garageTrainList.innerHTML = order.map((key) => {
@@ -421,14 +426,18 @@ export class UIManager {
     `;
 
     const labels = {
-      express: 'WAP-4 Passenger Express',
-      diesel: 'WDM-3A Diesel Express',
-      rajdhani: 'WAP-7 Rajdhani Express',
-      shatabdi: 'WAP-5 Shatabdi Express',
-      freight: 'WAG-9 Freight',
-      vande: 'Vande Bharat Express',
-      steam: 'WP 7200 Steam',
-      local: 'MEMU / EMU Local'
+      express: 'Express',
+      diesel: 'Diesel Express',
+      rajdhani: 'Rajdhani Express',
+      shatabdi: 'Shatabdi Express',
+      duronto: 'Duronto Express',
+      garib: 'Garib Rath',
+      tejas: 'Tejas Express',
+      humsafar: 'Humsafar Express',
+      freight: 'Freight',
+      vande: 'Vande Bharat',
+      steam: 'Heritage Special',
+      local: 'MEMU'
     };
 
     this.careerCatalog.innerHTML = Object.entries(XP_UNLOCKS).map(([key, required]) => {
@@ -965,7 +974,7 @@ export class UIManager {
   populateSwitchTrainDrawer() {
     if (!this.switchTrainList) return;
     const curType = this.getTrain ? this.getTrain().trainType : 'express';
-    const order = ['express', 'diesel', 'rajdhani', 'shatabdi', 'freight', 'vande', 'steam', 'local'];
+    const order = ['express', 'diesel', 'rajdhani', 'shatabdi', 'duronto', 'garib', 'tejas', 'humsafar', 'freight', 'vande', 'steam', 'local'];
     this.switchTrainList.innerHTML = order.map((key) => {
       const spec = TRAIN_SPECS[key];
       if (!spec) return '';
@@ -976,6 +985,10 @@ export class UIManager {
         diesel: 'alco-orange',
         rajdhani: 'wap7-raj',
         shatabdi: 'shatabdi-blue',
+        duronto: 'red-cream',
+        garib: 'emu-purple',
+        tejas: 'shatabdi-blue',
+        humsafar: 'vande-blue',
         freight: 'wag9-green',
         vande: 'vande-blue',
         steam: 'wp-steam',
@@ -1015,7 +1028,7 @@ export class UIManager {
 
   syncCameraUI() {
     const mode = this.cameraController.mode;
-    const labels = { chase: 'Chase', cabin: 'Cab POV', coach: 'Coach' };
+    const labels = { chase: '360° Chase', cabin: 'Cab POV', coach: 'Coach' };
     if (this.hudCamLabel) this.hudCamLabel.textContent = labels[mode] || 'Chase';
 
     const inCabin = mode === 'cabin';
@@ -1832,6 +1845,19 @@ export class UIManager {
           : `${upcomingSignal.distanceMeters} m`;
     }
 
+    // Station dispatch countdown: mirrors the same departure timer that clears the starter to GREEN.
+    if (this.hudDispatchTimer) {
+      const showDispatch = Boolean(departureState?.stoppedAtStation && !departureState?.cleared);
+      this.hudDispatchTimer.classList.toggle('hidden', !showDispatch);
+      this.hudDispatchTimer.classList.toggle('gate-open', Boolean(departureState?.gateOpen));
+      if (showDispatch) {
+        const seconds = Math.max(0, Math.ceil(Number(departureState.remainingSec) || 0));
+        const mm = String(Math.floor(seconds / 60)).padStart(2, '0');
+        const ss = String(seconds % 60).padStart(2, '0');
+        this.hudDispatchTimer.textContent = `${departureState.gateOpen ? 'GATE OPEN' : 'DISPATCH'} ${mm}:${ss}`;
+      }
+    }
+
     // Status Tag & Live Clock
     if (this.hudClockText && overspeedInfo?.clockStr) {
       this.hudClockText.textContent = overspeedInfo.clockStr;
@@ -1892,8 +1918,16 @@ export class UIManager {
           this.btnDepart.classList.add('holding');
           const pct = Math.max(0, Math.min(100, (departureState.progress || 0) * 100));
           if (this.departRingArc) this.departRingArc.style.strokeDashoffset = String(100 - pct);
-          if (this.departTitle) this.departTitle.textContent = `HOLDING ${departureState.remainingSec.toFixed(1)}s`;
-          if (this.departSub) this.departSub.textContent = `Brake releasing (${this.controller.brakePct}%)`;
+          if (departureState.gateOpen && departureState.blocker) {
+            if (this.departTitle) this.departTitle.textContent = 'DISPATCH PAUSED';
+            if (this.departSub) this.departSub.textContent = departureState.blocker;
+          } else if (departureState.gateOpen) {
+            if (this.departTitle) this.departTitle.textContent = `DISPATCH ${departureState.remainingSec}s`;
+            if (this.departSub) this.departSub.textContent = 'Platform ready • Starter signal RED';
+          } else {
+            if (this.departTitle) this.departTitle.textContent = `PREPARING ${departureState.remainingSec}s`;
+            if (this.departSub) this.departSub.textContent = 'Station departure checks';
+          }
         } else if (departureState.blocker && !departureState.blocker.startsWith('Hold 5s')) {
           this.btnDepart.classList.add('blocked');
           if (this.departRingArc) this.departRingArc.style.strokeDashoffset = '100';
@@ -1903,7 +1937,7 @@ export class UIManager {
           this.btnDepart.classList.add('ready');
           if (this.departRingArc) this.departRingArc.style.strokeDashoffset = '100';
           if (this.departTitle) this.departTitle.textContent = 'HOLD TO DEPART';
-          if (this.departSub) this.departSub.textContent = '5.0s hold & brake bleed';
+          if (this.departSub) this.departSub.textContent = 'Stop, close doors & await dispatch';
         }
       } else {
         this.btnDepart.classList.add('cleared');

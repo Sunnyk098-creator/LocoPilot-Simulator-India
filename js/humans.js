@@ -3,11 +3,9 @@
 // on platforms and in villages (see people.js), fill the seats near you inside a coach and sit beside you in the cab.
 // The models face +z with their left on +x, the same frame the box people use.
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
-const PI = Math.PI, BASE = new URL('./models/', import.meta.url).href;
-const FILES = [['avaturn', 0, 1.72], ['kurta', 0, 1.7], ['teen', 0, 1.68], ['saree', 1, 1.58], ['hoodie', 1, 1.6], ['south-pair', 1, 1.57]];
+const PI = Math.PI;
 const ROLES = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm', 'LeftUpLeg', 'RightUpLeg', 'LeftLeg', 'RightLeg', 'LeftFoot', 'RightFoot'];
 const clean = (n) => n.replace(/^mixamorig[:_]?/i, '').replace(/_\d+$/, '');
 const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _w = new THREE.Vector3();
@@ -16,40 +14,7 @@ const D = {}; for (const r of ROLES) D[r] = new THREE.Quaternion();
 export const H = { ready: false, men: [], women: [], all: [], shadows: true };
 let loading = null;
 
-// materials: plain Lambert so they take the same sun, lamps and fog as the rest of the world
-function convert(root, cache) {
-  root.traverse(o => {
-    if (!o.isMesh) return; o.frustumCulled = false; o.castShadow = true; o.receiveShadow = false;
-    const one = (m) => { if (cache.has(m)) return cache.get(m); const hair = /hair|lash|brow/i.test(m.name), n = new THREE.MeshLambertMaterial({ map: m.map || null, color: m.color ? m.color.clone() : 0xffffff, alphaTest: hair || m.transparent || m.alphaTest ? .5 : 0, side: hair ? THREE.DoubleSide : THREE.FrontSide, name: m.name }); if (n.map) n.map.colorSpace = THREE.SRGBColorSpace; cache.set(m, n); return n; };
-    o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material);
-  });
-}
 function bonesOf(root) { const b = {}; root.traverse(o => { if (o.isBone) { const n = clean(o.name); if (ROLES.includes(n) && !b[n]) b[n] = o; } }); return b; }
-const under = (o, top) => { for (; o; o = o.parent) if (o === top) return true; return false; };
-
-// one template: the model scaled so it stands `tall` metres with its feet on y 0, plus the rest pose of each bone
-function template(name, fem, tall, root) {
-  const wrap = new THREE.Group(); wrap.add(root); wrap.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(wrap), c = box.getCenter(new THREE.Vector3()), h = box.max.y - box.min.y, s = tall / h;
-  root.position.set(-c.x, -box.min.y, -c.z); wrap.scale.setScalar(s); wrap.updateMatrixWorld(true);
-  const bones = bonesOf(wrap), rest = {}, inv = new THREE.Quaternion().copy(wrap.getWorldQuaternion(new THREE.Quaternion())).invert();
-  for (const r of ROLES) { const b = bones[r]; if (!b) continue; const pq = inv.clone().multiply(b.parent.getWorldQuaternion(new THREE.Quaternion())), bq = inv.clone().multiply(b.getWorldQuaternion(new THREE.Quaternion())); rest[r] = { A: pq.invert(), B: bq }; }
-  const y = (r) => bones[r] ? bones[r].getWorldPosition(new THREE.Vector3()).y / s : 0;
-  const thigh = y('LeftUpLeg') - y('LeftLeg'), hip = y('LeftUpLeg');
-  return { name, fem, wrap, rest, thigh, hip, tall, s };
-}
-function split(name, fem, tall, scene) {
-  scene.updateMatrixWorld(true); const hips = []; scene.traverse(o => { if (o.isBone && clean(o.name) === 'Hips' && !hips.some(h => under(o, h))) hips.push(o); });
-  if (hips.length < 2) return [template(name, fem, tall, scene)];
-  return hips.map((_, k) => {
-    const c = SkeletonUtils.clone(scene), hs = []; c.traverse(o => { if (o.isBone && clean(o.name) === 'Hips' && !hs.some(h => under(o, h))) hs.push(o); });
-    const keep = hs[k], drop = []; c.traverse(o => { if (o.isSkinnedMesh && !o.skeleton.bones.some(b => under(b, keep))) drop.push(o); });
-    for (const h of hs) if (h !== keep) drop.push(h); for (const o of drop) o.parent.remove(o);
-    return template(name + (k ? '-b' : '-a'), fem, tall + (k ? .03 : 0), c);
-  });
-}
-
-
 // Lightweight articulated procedural people used when the optional reference GLBs are not bundled.
 // Rounded capsule anatomy (not box stand-ins), shared primitive geometries/materials per variant.
 function proceduralTemplate(name, fem, tall, paletteIndex) {
@@ -115,9 +80,20 @@ function makeProceduralSet() {
 
 export function loadHumans() {
   if (loading) return loading;
-  const L = new GLTFLoader(), cache = new Map();
-  loading = Promise.all(FILES.map(([f, fem, tall]) => L.loadAsync(BASE + f + '.glb').then(g => { convert(g.scene, cache); return split(f, fem, tall, g.scene); }).catch(e => { console.warn('human', f, e); return []; })))
-    .then(list => { let templates = list.flat(); if (!templates.length) { console.warn('[Bharat Express] Reference GLB people were not bundled; using rounded procedural human models.'); templates = makeProceduralSet(); } for (const t of templates) { H.all.push(t); (t.fem ? H.women : H.men).push(t); } H.ready = H.all.length > 0; return H; });
+  // NPCs intentionally use lightweight articulated procedural people. Train GLBs
+  // remain untouched and continue to load through glb-models.js.
+  loading = Promise.resolve().then(() => {
+    const templates = makeProceduralSet();
+    H.all.length = 0;
+    H.men.length = 0;
+    H.women.length = 0;
+    for (const t of templates) {
+      H.all.push(t);
+      (t.fem ? H.women : H.men).push(t);
+    }
+    H.ready = H.all.length > 0;
+    return H;
+  });
   return loading;
 }
 

@@ -35,6 +35,32 @@ export class Env {
     this.scene = scene; this.camera = camera; this.renderer = renderer;
     this.hemi = new THREE.HemisphereLight(0xbfd8f2, 0x8a7a5a, 1);
     this.sun = new THREE.DirectionalLight(0xfff2dc, 2); this.sun.castShadow = true;
+    // A visible 3D solar disc complements the sky shader and follows the same
+    // ephemeris as the directional light, weather and day/night cycle.
+    this.sunDisc = new THREE.Mesh(
+      new THREE.SphereGeometry(8.5, 24, 16),
+      new THREE.MeshBasicMaterial({ color: 0xfff0cf, toneMapped: false, fog: false })
+    );
+    this.sunDisc.name = 'LocoPilot-3D-Sun';
+    this.sunDisc.frustumCulled = false;
+    this.sunDisc.renderOrder = 2;
+    this.sunHalo = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: (() => {
+        const c = document.createElement('canvas'); c.width = c.height = 128;
+        const ctx = c.getContext('2d');
+        const grad = ctx.createRadialGradient(64, 64, 3, 64, 64, 64);
+        grad.addColorStop(0, 'rgba(255,244,210,0.62)');
+        grad.addColorStop(0.22, 'rgba(255,220,150,0.26)');
+        grad.addColorStop(1, 'rgba(255,190,100,0)');
+        ctx.fillStyle = grad; ctx.fillRect(0, 0, 128, 128);
+        const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; return tex;
+      })(),
+      color: 0xffe2ad, transparent: true, depthWrite: false, toneMapped: false
+    }));
+    this.sunHalo.scale.set(76, 76, 1);
+    this.sunHalo.renderOrder = 1;
+    this.sunHalo.frustumCulled = false;
+    scene.add(this.sunHalo, this.sunDisc);
     const sh = this.sun.shadow; sh.mapSize.set(2048, 2048); sh.bias = -.0005; sh.normalBias = .07; sh.camera.near = 10; sh.camera.far = 900;
     scene.add(this.hemi, this.sun, this.sun.target);
     scene.fog = new THREE.Fog(0xc4e3fc, 180, 2800);
@@ -234,6 +260,15 @@ void main() {
       this.scene.background.copy(_bg.copy(bot).lerp(U.mid.value, 0.45));
     }
     U.cover.value = W.cover; U.night.value = night; U.time.value = this.t; U.haze.value = fogK; U.sunVis.value = sunK * (1 - W.cover * .85) * (1 - fogK * .8);
+    if (this.sunDisc && this.camera) {
+      const sunVisible = this.sunlightEnabled !== false && U.sunVis.value > 0.035 && up > -0.035;
+      this.sunDisc.visible = sunVisible;
+      this.sunHalo.visible = sunVisible;
+      this.sunDisc.position.copy(this.camera.position).addScaledVector(this.sunDir, 1420);
+      this.sunHalo.position.copy(this.sunDisc.position);
+      this.sunDisc.material.color.copy(sunC);
+      this.sunHalo.material.color.copy(sunC);
+    }
     U.drift.value.x += dt * (.004 + W.wind * .014); U.drift.value.y += dt * (.002 + W.wind * .006);
     // lightning
     this.flash = Math.max(0, this.flash - dt * 5);

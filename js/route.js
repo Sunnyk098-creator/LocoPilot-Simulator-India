@@ -3,7 +3,7 @@ import { clamp, lerp, q5, smooth } from './util.js';
 // Original Bharat Express stock train definitions (consumed directly by consist.js & trains.js)
 export const TRAINS = {
   rajdhani: {
-    name: '12301 Rajdhani Express',
+    name: 'Rajdhani Express',
     no: '12301',
     sub: 'WAP-7 + 10 LHB Rajdhani coaches',
     loco: 'wap7',
@@ -18,7 +18,7 @@ export const TRAINS = {
     fast: 1
   },
   shatabdi: {
-    name: '12002 WAP-5 Shatabdi Express',
+    name: 'Shatabdi Express',
     no: '12002',
     sub: 'WAP-5 + 10 LHB Shatabdi Chair Cars',
     loco: 'wap5',
@@ -33,7 +33,7 @@ export const TRAINS = {
     fast: 1
   },
   vande: {
-    name: '22436 Vande Bharat Express',
+    name: 'Vande Bharat',
     no: '22436',
     sub: '8-car semi-high-speed Train 18',
     loco: 'vbcab',
@@ -48,10 +48,10 @@ export const TRAINS = {
     fast: 1
   },
   express: {
-    name: '12556 Gorakhdham Express',
+    name: 'Express',
     no: '12556',
-    sub: 'WAP-4 + 10 ICF AC & Sleeper coaches',
-    loco: 'wap4',
+    sub: 'WAP-7 + 10 ICF AC & Sleeper coaches',
+    loco: 'wap7',
     rakeKind: 'icf',
     rake: ['slr', 'a', 'b', 'b', 'pc', 's', 's', 's', 'gs', 'slr'],
     vmax: 110,
@@ -63,11 +63,11 @@ export const TRAINS = {
     fast: 0
   },
   diesel: {
-    name: '12226 Kaifiyat Diesel Express',
+    name: 'Diesel Express',
     no: '12226',
-    sub: 'WDM-3A ALCO + 9 Duronto LHB coaches',
+    sub: 'WDM-3A ALCO + ICF passenger coaches',
     loco: 'wdm3a',
-    rakeKind: 'dur',
+    rakeKind: 'icf',
     rake: ['eog', 'a', 'b', 'b', 'pc', 's', 's', 's', 'eog'],
     vmax: 110,
     tr: 0.60,
@@ -77,8 +77,44 @@ export const TRAINS = {
     sound: 'diesel',
     fast: 0
   },
+  duronto: {
+    name: 'Duronto Express',
+    no: '12264',
+    sub: 'WAP-7 + Duronto LHB coaches',
+    loco: 'wap7',
+    rakeKind: 'dur',
+    rake: ['eog', 'a', 'b', 'b', 'pc', 'b', 'b', 'b', 's', 'eog'],
+    vmax: 130, tr: 0.72, pw: 22, br: 0.92, pax: 760, sound: 'electric', fast: 1
+  },
+  garib: {
+    name: 'Garib Rath',
+    no: '12203',
+    sub: 'WAP-7 + Garib Rath AC coaches',
+    loco: 'wap7',
+    rakeKind: 'garib',
+    rake: ['slr', 'b', 'b', 'b', 'b', 'b', 'b', 'b', 'slr'],
+    vmax: 110, tr: 0.66, pw: 19, br: 0.84, pax: 900, sound: 'electric', fast: 0
+  },
+  tejas: {
+    name: 'Tejas Express',
+    no: '22120',
+    sub: 'WAP-5 + Tejas LHB coaches',
+    loco: 'wap5',
+    rakeKind: 'tejas',
+    rake: ['eog', 'a', 'b', 'b', 'pc', 'b', 'b', 'b', 'eog'],
+    vmax: 130, tr: 0.82, pw: 26, br: 0.96, pax: 720, sound: 'electric', fast: 1
+  },
+  humsafar: {
+    name: 'Humsafar Express',
+    no: '12595',
+    sub: 'WAP-7 + Humsafar AC 3-tier coaches',
+    loco: 'wap7',
+    rakeKind: 'hum',
+    rake: ['eog', 'b', 'b', 'b', 'b', 'b', 'b', 'b', 'eog'],
+    vmax: 130, tr: 0.70, pw: 21, br: 0.90, pax: 820, sound: 'electric', fast: 1
+  },
   local: {
-    name: '64102 Delhi-Ghaziabad EMU',
+    name: 'MEMU',
     no: '64102',
     sub: '6-car suburban MEMU/EMU rake',
     loco: 'emucab',
@@ -93,7 +129,7 @@ export const TRAINS = {
     fast: 0
   },
   freight: {
-    name: 'WAG-9 Heavy Freight',
+    name: 'Freight',
     no: 'BOXN',
     sub: 'WAG-9H + 14 loaded coal, tank & CONCOR wagons',
     loco: 'wag9',
@@ -108,7 +144,7 @@ export const TRAINS = {
     fast: 0
   },
   steam: {
-    name: 'WP 7200 Heritage Special',
+    name: 'Heritage Special',
     no: '7200',
     sub: 'WP Bullet-Nose Pacific + 7 Heritage coaches',
     loco: 'wp',
@@ -248,7 +284,7 @@ export const ROUTES_CATALOG = [
     id: 'dli-gkp',
     label: 'DELHI → GORAKHPUR',
     shortCode: 'DLI → GKP',
-    trainAssignment: '12556 Gorakhdham Express',
+    trainAssignment: 'Express',
     recommendedTrain: 'express',
     totalDistanceKm: 724.1,
     maxRouteSpeed: 130,
@@ -280,12 +316,12 @@ export const ROUTES_CATALOG = [
     id: 'dli-bsb',
     label: 'DELHI → VARANASI',
     shortCode: 'NDLS → BSB',
-    trainAssignment: '22436 Vande Bharat Express',
+    trainAssignment: 'Vande Bharat',
     recommendedTrain: 'vande',
     totalDistanceKm: 724.1,
     maxRouteSpeed: 160,
     corridorMode: 'manifest',
-    corridorNote: 'Compatible northern corridor • Authentic Vande Bharat 22436 stops',
+    corridorNote: 'Compatible northern corridor • Authentic Vande Bharat stops',
     stations: [
       { name: 'New Delhi', code: 'NDLS', hi: 'नई दिल्ली', ur: 'نئی دہلی', msl: 216, distanceKm: 0.0, tracks: 8, size: 'major', zone: 'NR', zoneName: 'NORTHERN RAILWAY', urbanR: 1380, halfLen: 210 },
       { name: 'Ghaziabad', code: 'GZB', hi: 'गाज़ियाबाद', ur: 'غازی آباد', msl: 214, distanceKm: 20.4, tracks: 6, size: 'large', zone: 'NR', zoneName: 'NORTHERN RAILWAY', urbanR: 1180, halfLen: 195 },

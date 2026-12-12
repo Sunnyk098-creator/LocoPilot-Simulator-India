@@ -3,6 +3,7 @@
 // in Bharat Express (front driving nose leads along -Z, broad gauge 1676 mm, shared mobile-friendly materials).
 import * as THREE from 'three';
 import { glowSprite } from './trains.js';
+import { attachVandeBharatGLB } from './glb-models.js';
 
 const GAUGE = 1.676;
 const HALF_GAUGE = GAUGE * 0.5;
@@ -893,14 +894,16 @@ export class VandeBharatTrain {
       }
 
       this.group.add(built.mesh);
-      this.v.push({
+      const vehicle = {
         m: built.mesh,
         len: built.len,
         off,
         type: isFront ? 'vbcab' : isRear ? 'vbend' : 'vb',
         rev: false,
         loco: isFront
-      });
+      };
+      this.v.push(vehicle);
+      attachVandeBharatGLB(vehicle, built, isFront || isRear, isRear);
       off += built.len;
     }
 

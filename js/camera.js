@@ -19,6 +19,8 @@ export class CameraController {
     this.suppressLook = false;
     this.lastPointerX = 0;
     this.lastPointerY = 0;
+    this.activePointers = new Map();
+    this.pinchDistance = 0;
 
     this.smoothCamPos = new THREE.Vector3(-4.5, 7.6, 20.0);
     this.smoothLookAt = new THREE.Vector3(1.2, 3.0, -42.0);
@@ -77,15 +79,39 @@ export class CameraController {
   }
 
   bindEvents() {
+    const pointerDistance = () => {
+      const points = [...this.activePointers.values()];
+      if (points.length < 2) return 0;
+      return Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
+    };
+
     this.domElement.addEventListener('pointerdown', (e) => {
       if (this.suppressLook) return;
-      this.isLooking = true;
-      this.lastPointerX = e.clientX;
-      this.lastPointerY = e.clientY;
+      this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.activePointers.size >= 2) {
+        this.isLooking = false;
+        this.pinchDistance = pointerDistance();
+      } else {
+        this.isLooking = true;
+        this.lastPointerX = e.clientX;
+        this.lastPointerY = e.clientY;
+      }
     });
 
     window.addEventListener('pointermove', (e) => {
-      if (!this.isLooking || this.suppressLook) return;
+      if (this.suppressLook) return;
+      if (this.activePointers.has(e.pointerId)) {
+        this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      }
+      if (this.activePointers.size >= 2) {
+        const nextDistance = pointerDistance();
+        if (this.mode === 'chase' && this.pinchDistance > 0 && nextDistance > 0) {
+          this.chaseDist = Math.max(5.5, Math.min(58, this.chaseDist - (nextDistance - this.pinchDistance) * 0.035));
+        }
+        this.pinchDistance = nextDistance;
+        return;
+      }
+      if (!this.isLooking) return;
       const dx = e.clientX - this.lastPointerX;
       const dy = e.clientY - this.lastPointerY;
       this.lastPointerX = e.clientX;
@@ -93,21 +119,32 @@ export class CameraController {
 
       const sens = this.cameraSensitivity || 1.0;
       if (this.mode === 'chase') {
-        this.chaseYaw = Math.max(-1.4, Math.min(1.4, this.chaseYaw - dx * 0.0045 * sens));
-        this.chasePitch = Math.max(0.08, Math.min(0.65, this.chasePitch + dy * 0.0035 * sens));
+        this.chaseYaw = ((this.chaseYaw - dx * 0.0045 * sens + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+        this.chasePitch = Math.max(-1.30, Math.min(1.30, this.chasePitch + dy * 0.0035 * sens));
       } else {
         this.lookYaw = Math.max(-1.35, Math.min(1.35, this.lookYaw - dx * 0.0045 * sens));
         this.lookPitch = Math.max(-0.5, Math.min(0.35, this.lookPitch - dy * 0.0038 * sens));
       }
     });
 
-    window.addEventListener('pointerup', () => {
-      this.isLooking = false;
-    });
+    const finishPointer = (e) => {
+      this.activePointers.delete(e.pointerId);
+      if (this.activePointers.size === 1) {
+        const point = [...this.activePointers.values()][0];
+        this.lastPointerX = point.x;
+        this.lastPointerY = point.y;
+        this.isLooking = true;
+      } else {
+        this.isLooking = false;
+      }
+      this.pinchDistance = pointerDistance();
+    };
+    window.addEventListener('pointerup', finishPointer);
+    window.addEventListener('pointercancel', finishPointer);
 
     this.domElement.addEventListener('wheel', (e) => {
       if (this.mode === 'chase') {
-        this.chaseDist = Math.max(14, Math.min(48, this.chaseDist + e.deltaY * 0.015));
+        this.chaseDist = Math.max(5.5, Math.min(58, this.chaseDist + e.deltaY * 0.015));
       }
     }, { passive: true });
   }
@@ -168,6 +205,9 @@ export class CameraController {
         trainPos.y + Math.sin(effPitch) * effDist + (2.35 - 0.42 * this.stationClearK),
         trainPos.z + Math.cos(a) * horizDist
       );
+      // Keep the free orbit above the rail/ground plane while allowing roof and
+      // low-angle underframe inspection when terrain clearance permits.
+      this._targetCam.y = Math.max(0.85, this._targetCam.y);
 
       // Keep camera cleanly outside PF 1 canopy edge when gliding through a station
       if (this.stationClearK > 0.1) {
@@ -218,7 +258,7 @@ export class CameraController {
         this.smoothCamPos.y = Math.min(6.4, this.smoothCamPos.y);
       }
 
-      this.camera.position.set(this.smoothCamPos.x + vibX * 0.6, this.smoothCamPos.y + vibY * 0.6, this.smoothCamPos.z);
+      this.camera.position.set(this.smoothCamPos.x + vibX * 0.6, Math.max(0.85, this.smoothCamPos.y + vibY * 0.6), this.smoothCamPos.z);
       this.camera.lookAt(this.smoothLookAt);
       return;
     }

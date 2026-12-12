@@ -50,9 +50,14 @@ export class TrainController {
     this.smoothedAccel = 0;
     this.derailed = false;
 
-    // 5-second station departure hold state
+    // Station dispatch sequence: platform readiness hold followed by a
+    // short randomized 3–8 second dispatch interval before starter clearance.
     this.departureHoldActive = false;
     this.departureHoldSec = 0;
+    this.departureGateOpen = false;
+    this.departureDelaySec = 0;
+    this.departureDelayRemainingSec = 0;
+    this.departureSignalRequested = false;
     this.departureCleared = false;
     this.departureBrakeBleed = 0;
     this.gradualDepartureBleed = true;
@@ -163,6 +168,10 @@ export class TrainController {
     this.derailed = false;
     this.departureHoldActive = false;
     this.departureHoldSec = 0;
+    this.departureGateOpen = false;
+    this.departureDelaySec = 0;
+    this.departureDelayRemainingSec = 0;
+    this.departureSignalRequested = false;
     this.departureCleared = false;
     this.departureBrakeBleed = 0;
     this.lastDepartureStationCode = originCode;
@@ -403,95 +412,113 @@ export class TrainController {
 
   updateDepartureFlow(dt, nearStation, upcomingSignal, callbacks = {}) {
     const stoppedAtStation = Boolean(nearStation && Math.abs(this.speedKmh) < 1.2);
-    if (!nearStation) {
+    const resetSequence = () => {
       this.departureHoldActive = false;
       this.departureHoldSec = 0;
+      this.departureGateOpen = false;
+      this.departureDelaySec = 0;
+      this.departureDelayRemainingSec = 0;
+      this.departureSignalRequested = false;
       this.departureBrakeBleed = 0;
+      this.lastHoldBeepInt = 0;
+    };
+
+    if (!nearStation) {
+      resetSequence();
       this.departureCleared = true;
       this.wasStoppedAtStationCode = null;
       return {
-        atStation: false,
-        stoppedAtStation: false,
-        cleared: true,
-        holding: false,
-        progress: 0,
-        remainingSec: 0,
-        blocker: null
+        atStation: false, stoppedAtStation: false, cleared: true,
+        holding: false, gateOpen: false, progress: 0, remainingSec: 0, blocker: null
       };
     }
 
-    // Entering standstill at a new station resets departure clearance until 5s hold succeeds
     if (stoppedAtStation && this.wasStoppedAtStationCode !== nearStation.code) {
       this.wasStoppedAtStationCode = nearStation.code;
       this.departureCleared = false;
-      this.departureHoldSec = 0;
-      this.departureBrakeBleed = 0;
-      this.lastHoldBeepInt = 0;
+      resetSequence();
+    } else if (!stoppedAtStation && this.wasStoppedAtStationCode === nearStation.code && !this.departureCleared) {
+      // A train that rolls away before clearance must not carry a stale timer
+      // into a later stop at the same station.
+      resetSequence();
     }
 
     const blocker = this.getDepartureBlocker(nearStation, upcomingSignal);
-
-    // With the dedicated Hold-to-Depart HUD control removed, clearance timing
-    // begins automatically only when the train is stopped, doors are closed,
-    // pantograph is raised when required, and emergency brake is not active.
-    // Preserve the existing five-second starter-clearance and audio workflow.
-    if (
-      stoppedAtStation &&
-      !this.departureCleared &&
+    const readyForDispatch = stoppedAtStation &&
       !this.doorsOpen &&
       (!this.requiresPantograph || this.pantographUp) &&
       !this.emergencyBrake &&
-      (blocker === null || (typeof blocker === 'string' && blocker.startsWith('Hold 5s')))
-    ) {
-      this.departureHoldActive = true;
-    }
+      !this.derailed &&
+      nearStation.code !== (this.routeMeta?.terminusCode || 'GKP');
 
-    if (this.departureHoldActive && !this.departureCleared) {
-      if (blocker && !blocker.startsWith('Hold 5s')) {
+    // Begin the existing platform readiness check automatically once all
+    // operational conditions are satisfied. The starter remains RED.
+    if (readyForDispatch && !this.departureCleared && !this.departureGateOpen) {
+      this.departureHoldActive = true;
+      this.departureHoldSec = Math.min(DEPARTURE_HOLD_SECONDS, this.departureHoldSec + dt);
+      const secInt = Math.floor(this.departureHoldSec);
+      if (secInt > this.lastHoldBeepInt && secInt < DEPARTURE_HOLD_SECONDS) {
+        this.lastHoldBeepInt = secInt;
+        this.playWarningBeep(false);
+      }
+      if (this.departureHoldSec >= DEPARTURE_HOLD_SECONDS) {
+        this.departureGateOpen = true;
+        this.departureHoldActive = true;
+        this.departureDelaySec = 3 + Math.random() * 5;
+        this.departureDelayRemainingSec = this.departureDelaySec;
         this.departureHoldSec = 0;
         this.departureBrakeBleed = 0;
         this.lastHoldBeepInt = 0;
-      } else {
-        this.departureHoldSec = Math.min(DEPARTURE_HOLD_SECONDS, this.departureHoldSec + dt);
-        const progress = Math.min(1, this.departureHoldSec / DEPARTURE_HOLD_SECONDS);
-        this.departureBrakeBleed = this.gradualDepartureBleed ? progress : 0;
+      }
+    }
 
-        const secInt = Math.floor(this.departureHoldSec);
-        if (secInt > this.lastHoldBeepInt && secInt < 5) {
-          this.lastHoldBeepInt = secInt;
-          this.playWarningBeep(false);
-        }
-        if (this.departureHoldSec >= 3.6 && typeof callbacks.onRequestStarterClear === 'function') {
-          callbacks.onRequestStarterClear(nearStation.code);
-        }
-        if (this.departureHoldSec >= DEPARTURE_HOLD_SECONDS) {
-          this.departureCleared = true;
-          this.departureHoldActive = false;
-          this.departureHoldSec = 0;
-          this.departureBrakeBleed = 0;
-          this.lastHoldBeepInt = 0;
-          this.lastDepartureStationCode = nearStation.code;
-          this.heldBrakeLevel = 0;
-          this.brakeStage = 0;
-          this.playDepartureHorn();
-          if (typeof callbacks.onDepartureCleared === 'function') {
-            callbacks.onDepartureCleared(nearStation);
+    // The departure gate/platform-ready state is latched for this stop. Count
+    // down only while the train remains stopped and all dispatch conditions
+    // remain valid. No duplicate timer is created on subsequent update ticks.
+    if (this.departureGateOpen && !this.departureCleared) {
+      if (readyForDispatch) {
+        this.departureDelayRemainingSec = Math.max(0, this.departureDelayRemainingSec - dt);
+        if (this.departureDelayRemainingSec <= 0 && typeof callbacks.onRequestStarterClear === 'function') {
+          const cleared = callbacks.onRequestStarterClear(nearStation.code) === true;
+          this.departureSignalRequested = true;
+          if (cleared) {
+            this.departureCleared = true;
+            this.departureHoldActive = false;
+            this.departureGateOpen = false;
+            this.departureDelaySec = 0;
+            this.departureDelayRemainingSec = 0;
+            this.departureSignalRequested = false;
+            this.heldBrakeLevel = 0;
+            this.brakeStage = 0;
+            this.playDepartureHorn();
+            if (typeof callbacks.onDepartureCleared === 'function') {
+              callbacks.onDepartureCleared(nearStation);
+            }
           }
         }
       }
-    } else if (!this.departureHoldActive) {
-      this.departureBrakeBleed = 0;
     }
 
+    const totalSequence = DEPARTURE_HOLD_SECONDS + (this.departureDelaySec || 0);
+    const elapsedSequence = this.departureGateOpen
+      ? DEPARTURE_HOLD_SECONDS + Math.max(0, this.departureDelaySec - this.departureDelayRemainingSec)
+      : this.departureHoldSec;
     return {
       atStation: stoppedAtStation || !this.departureCleared,
       stoppedAtStation,
       station: nearStation,
       cleared: this.departureCleared,
       holding: this.departureHoldActive && !this.departureCleared,
-      progress: Math.min(1, this.departureHoldSec / DEPARTURE_HOLD_SECONDS),
-      remainingSec: Math.max(0, DEPARTURE_HOLD_SECONDS - this.departureHoldSec),
-      blocker
+      gateOpen: this.departureGateOpen,
+      progress: totalSequence > 0 ? Math.min(1, elapsedSequence / totalSequence) : 0,
+      remainingSec: this.departureGateOpen
+        ? Math.ceil(this.departureDelayRemainingSec)
+        : Math.max(0, Math.ceil(DEPARTURE_HOLD_SECONDS - this.departureHoldSec)) + Math.ceil(this.departureDelaySec || 0),
+      blocker: !readyForDispatch
+        ? blocker
+        : (this.departureGateOpen && this.departureDelayRemainingSec <= 0 && this.departureSignalRequested
+          ? 'Route ahead blocked — waiting for clearance'
+          : null)
     };
   }
 
@@ -824,8 +851,7 @@ export class TrainController {
       !this.emergencyBrake &&
       this.reverser !== 0 &&
       rawAppliedBrake < 0.04 &&
-      (!this.requiresPantograph || this.pantographUp) &&
-      this.departureCleared;
+      (!this.requiresPantograph || this.pantographUp); // RED signals do not physically lock traction; SPAD is penalized at the crossing.
 
     if (!pwrAllowed) {
       // MNT preserves the driver's selected traction level even while a temporary
@@ -884,7 +910,9 @@ export class TrainController {
     const bledBrake = this.departureBrakeBleed > 0 ? rawBrake * (1 - this.departureBrakeBleed) : rawBrake;
     const effectiveBrake = this.emergencyBrake ? 1.35 : bledBrake;
     const rainGrip = 1 - Math.min(0.22, rain * 0.18);
-    const brakeDecel = effectiveBrake * (21.5 * baseBr) * rainGrip + (this.derailed ? 24.0 : 0);
+    // Service braking is deliberately progressive and capped near realistic passenger-train deceleration.
+    // Emergency brake retains its stronger multiplier above; derailment physics remain unchanged.
+    const brakeDecel = effectiveBrake * (2.8 * baseBr) * rainGrip + (this.derailed ? 24.0 : 0);
     const curveDrag = Math.abs(curveCurv) * Math.abs(this.speedKmh) * 0.9;
     const aeroDrag = 0.00018 * this.speedKmh * Math.abs(this.speedKmh);
     const rollingDrag = 0.24 + Math.abs(this.speedKmh) * 0.0095 + aeroDrag + curveDrag;

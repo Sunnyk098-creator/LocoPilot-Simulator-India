@@ -548,7 +548,7 @@ export class StationManager {
     const terminusCode = this.route.stations[this.route.stations.length - 1]?.code || 'GKP';
     const isTerminus = station.code === terminusCode || station.idx === this.route.stations.length - 1;
     // Starter signal clearly visible right ahead of Platform 1 departure end!
-    addSignalAtLocalZ(-(station.halfLen + 20), isTerminus ? 'RED' : 'GREEN');
+    addSignalAtLocalZ(-(station.halfLen + 20), 'RED');
     if (station.idx > 0) {
       // Home signal (200m before station) & Approach Distant signal (520m before station)
       addSignalAtLocalZ(station.halfLen + 200, isTerminus ? 'YELLOW' : 'GREEN');
@@ -561,15 +561,17 @@ export class StationManager {
   clearStarterSignal(stationCode) {
     const terminusCode = this.route.stations[this.route.stations.length - 1]?.code;
     if (!stationCode || stationCode === terminusCode) return false;
-    for (let i = 0; i < this.trackSignals.length; i++) {
-      const sig = this.trackSignals[i];
-      if (sig.stationCode === stationCode && sig.isStarter) {
-        sig.state = 'GREEN';
-        sig.model.setAspectState('GREEN');
-        return true;
-      }
+    const starter = this.trackSignals.find((sig) => sig.stationCode === stationCode && sig.isStarter);
+    if (!starter) return false;
+
+    // The station dispatch timer is the starter's aspect control. Do not leave
+    // it permanently RED because a downstream block is RED: downstream SPAD
+    // enforcement is handled independently when the train front crosses it.
+    if (starter.state !== 'GREEN') {
+      starter.state = 'GREEN';
+      starter.model.setAspectState('GREEN');
     }
-    return false;
+    return true;
   }
 
   resetSignals() {
@@ -614,6 +616,7 @@ export class StationManager {
     } else if (isStationStopNear && minDist < 140 && nearest.state !== 'RED') {
       activeState = 'YELLOW';
     }
+    nearest.state = activeState;
     nearest.model.setAspectState(activeState);
 
     return {

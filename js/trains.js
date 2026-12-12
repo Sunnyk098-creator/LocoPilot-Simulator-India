@@ -569,7 +569,7 @@ export function getVehicle(type, kind, A, v = 0) {
     L = r.L;
     flip = r.flip;
   }
-  g = { geo: geos[0], geo1: geos[1], geo2: geos[2], dgeo, len: L + .35, flip };
+  g = { geo: geos[0], geo1: geos[1], geo2: geos[2], dgeo, len: L + .16, flip };
   cache.set(key, g); return g;
 }
 
@@ -604,7 +604,7 @@ export function glowSprite(color, size) {
   s.scale.set(size, size, 1); return s;
 }
 
-const LOCO_T = new Set(['wap7', 'wap5', 'wap4', 'wag9', 'wdm3a', 'wp', 'tender']);
+const LOCO_T = new Set(['wap7', 'wap5', 'wap4', 'wag9', 'wdm3a', 'wp', 'tender', 'emucab', 'emuend']);
 export class Train {
   constructor(scene, A, spec, opts = {}) {
     this.group = new THREE.Group(); scene.add(this.group); this.v = []; this.spec = spec;

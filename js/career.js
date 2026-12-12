@@ -1,7 +1,8 @@
 // Persistent career progression integrated with the existing Bharat Express route and stock.
 const STORAGE_KEY = 'bharatExpressCareer_v1';
 export const CAREER_TRAIN_UNLOCKS = {
-  express: 0, diesel: 250, rajdhani: 600, shatabdi: 800, freight: 1000, vande: 1600, steam: 2200, local: 2800
+  express: 0, diesel: 250, rajdhani: 600, shatabdi: 800, freight: 1000, vande: 1600, steam: 2200, local: 2800,
+  duronto: 3200, garib: 3600, tejas: 4000, humsafar: 4400
 };
 const DEFAULT_PROFILE = {
   xp: 0, money: 0, completedRides: 0, safeRides: 0, failedRides: 0,

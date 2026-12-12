@@ -943,7 +943,23 @@ export function buildIndianHouseModel1() {
   door.position.set(-1.6, plinthH + 1.05, D * 0.5 + 0.04);
   const win = new THREE.Mesh(new THREE.BoxGeometry(1.65, 1.22, 0.06), matGlass);
   win.position.set(1.65, plinthH + 1.48, D * 0.5 + 0.04);
-  house.add(plinth, mainBody, lintel, verRoof, slab, tank, door, win);
+  const winFrame = new THREE.Mesh(new THREE.BoxGeometry(1.82, 1.38, 0.075), matWhite);
+  winFrame.position.set(1.65, plinthH + 1.48, D * 0.5 + 0.015);
+  const winMullionV = new THREE.Mesh(new THREE.BoxGeometry(0.055, 1.2, 0.085), matWood);
+  winMullionV.position.set(1.65, plinthH + 1.48, D * 0.5 + 0.09);
+  const winMullionH = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.055, 0.085), matWood);
+  winMullionH.position.set(1.65, plinthH + 1.48, D * 0.5 + 0.09);
+  const awning = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.12, 0.62), matTrim);
+  awning.position.set(1.65, plinthH + 2.22, D * 0.5 + 0.28);
+  const sideWindows = [];
+  for (const side of [-1, 1]) {
+    const sideWin = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.98, 1.25), matGlass);
+    sideWin.position.set(side * (W * 0.5 + 0.035), plinthH + 1.55, -0.9);
+    sideWindows.push(sideWin);
+  }
+  const parapetFront = new THREE.Mesh(new THREE.BoxGeometry(W + 0.5, 0.48, 0.18), matWhite);
+  parapetFront.position.set(0, plinthH + wallH + 0.34, D * 0.5 - 0.08);
+  house.add(plinth, mainBody, lintel, verRoof, slab, tank, door, win, winFrame, winMullionV, winMullionH, awning, ...sideWindows, parapetFront);
 
   [-3.85, -0.55, 3.85].forEach((px) => {
     const col = new THREE.Mesh(new THREE.BoxGeometry(0.28, wallH - 0.20, 0.28), matWhite);
@@ -983,7 +999,21 @@ export function buildIndianHouseModel2() {
   roofSlab.position.set(0.2, plinthH + floorH * 2 + 0.34, 0.65);
   const winGF = new THREE.Mesh(new THREE.BoxGeometry(2.35, 1.45, 0.08), matWin);
   winGF.position.set(1.85, plinthH + 1.55, D * 0.5 + 0.03);
-  house.add(plinth, gfBody, stonePier, woodFeat, slab1, balSlab, frontGlass, ffBody, roofSlab, winGF);
+  const upperWindowA = new THREE.Mesh(new THREE.BoxGeometry(1.55, 1.32, 0.07), matWin);
+  upperWindowA.position.set(-2.1, plinthH + floorH + 1.8, D * 0.5 + 0.08);
+  const upperWindowB = new THREE.Mesh(new THREE.BoxGeometry(1.55, 1.32, 0.07), matWin);
+  upperWindowB.position.set(0.0, plinthH + floorH + 1.8, D * 0.5 + 0.08);
+  const balconyRail = new THREE.Mesh(new THREE.BoxGeometry(5.55, 0.10, 0.12), matCharcoal);
+  balconyRail.position.set(1.1, plinthH + floorH + 0.32, D * 0.5 + 1.82);
+  const balconyPosts = [];
+  for (let i = 0; i < 7; i++) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.72, 0.07), matCharcoal);
+    post.position.set(-1.45 + i * 0.85, plinthH + floorH + 0.68, D * 0.5 + 1.82);
+    balconyPosts.push(post);
+  }
+  const roofParapet = new THREE.Mesh(new THREE.BoxGeometry(W + 0.2, 0.52, 0.16), matWhite);
+  roofParapet.position.set(0.2, plinthH + floorH * 2 + 0.70, D * 0.5 + 0.58);
+  house.add(plinth, gfBody, stonePier, woodFeat, slab1, balSlab, frontGlass, ffBody, roofSlab, winGF, upperWindowA, upperWindowB, balconyRail, ...balconyPosts, roofParapet);
   return house;
 }
 
