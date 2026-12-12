@@ -1,0 +1,175 @@
+LocoPilot Simulator India — Ultimate Realism Upgrade Report
+=============================================================
+
+INPUT / PRESERVATION
+--------------------
+Source: LocoPilot-Simulator-India-Visual-Performance-Updated.zip
+The complete original project tree and all original files/assets are retained.
+No separate Train Models ZIP was supplied; the project ZIP itself contains 13 train GLBs.
+
+FILES MODIFIED
+--------------
+1. js/route.js
+   - Corrected the Gorakhdham Express stock locomotive from WAP-4 to WAP-7,
+     because the supplied model set contains wap7.glb but no wap4.glb.
+   - Updated the train description accordingly.
+
+2. js/glb-models.js
+   - Corrected rolling-stock asset selection by vehicle type.
+   - BOXN GLB is now used only for BOXN freight wagons.
+   - Tank, BCN, container and brake-van vehicles are no longer incorrectly
+     substituted with BOXN; they retain their matching existing procedural types.
+   - Failed model loads now produce explicit console errors with the asset URL.
+   - Existing cache retry and matching procedural fallback behavior are retained.
+
+3. js/camera.js
+   - Expanded chase camera pitch for high-angle and low-angle viewing.
+   - Expanded chase zoom range.
+   - Added two-finger pinch zoom for touch devices.
+   - Added a minimum camera height guard.
+   - Existing chase, cabin and coach camera modes are retained.
+
+4. js/train-controls.js
+   - Reworked station dispatch into a readiness phase followed by a randomized
+     45–120 second dispatch interval.
+   - Dispatch timer is created once per station stop.
+   - Timer pauses if the train is no longer in a valid stopped/ready state.
+   - Starter clearance is requested only after the delay.
+   - The departure state exposes a platform-ready/gate-open state to the UI.
+   - Existing brake, door and pantograph interlocks are retained.
+
+5. js/station.js
+   - Station starter signals now initialize RED.
+   - Starter clearance checks the next nearby signal before changing to GREEN.
+   - A nearby RED block keeps the station starter RED.
+   - Existing station geometry and signal models are retained.
+
+6. js/main.js
+   - Propagates the station signal-clearance result back to the departure state
+     so a blocked route cannot be treated as a successful clearance.
+
+7. js/humans.js
+   - Removed external human GLB loading from the NPC system.
+   - NPCs now use the existing lightweight articulated procedural human set.
+   - Train GLB loading is not affected.
+
+8. js/ui.js
+   - Updated the Gorakhdham career catalogue label to WAP-7.
+   - Updated departure status text to show the dispatch countdown and RED starter state.
+
+BUGS / ISSUES ADDRESSED
+----------------------
+- Gorakhdham's unavailable WAP-4 model mapping.
+- Freight wagon model substitution across incompatible wagon types.
+- Restricted external camera vertical movement.
+- Missing optional human GLBs being requested at runtime.
+- Five-second-only station departure clearance.
+- Starter signal could initially be GREEN at non-terminus stations.
+- Station clearance did not propagate a route-blocked result to the dispatch controller.
+
+TRAIN MODEL INTEGRATION REPORT
+------------------------------
+Supplied GLBs include:
+- Locomotives: WAP-7, WAP-5, WAG-9, WDM-3A.
+- Passenger stock: red passenger coach, blue passenger coach, Duronto,
+  Tejas, Humsafar, Garib Rath and Vande Bharat assets.
+- Freight: BOXN.
+
+Compatibility notes:
+- WAP-4 has no supplied GLB; it is not falsely mapped to WAP-7.
+- Only BOXN wagons use the BOXN GLB.
+- No dedicated supplied GLBs were found for tankers, BCN, containers or brake vans;
+  those retain their existing procedural wagon models.
+- The dedicated Vande Bharat system and supplied Vande Bharat assets are retained.
+- The GLB decoder path still requires the version-matched Basis transcoder from
+  the configured Three.js CDN at runtime.
+
+GORAKHDHAM REPORT
+-----------------
+Root cause identified in the stock train definition: Gorakhdham referenced WAP-4,
+which is not present in the supplied model directory and is not in the supported
+GLB locomotive map. It now uses the supplied WAP-7 model and retains the existing
+ICF coach rake, train identity, route and progression identifiers.
+
+WAG-9 REPORT
+------------
+WAG-9 remains the freight locomotive. BOXN is used for BOXN vehicles only.
+Other freight vehicle types are not visually misrepresented as BOXN.
+Existing mass/rake-based physics was retained; no unverified performance figures
+were introduced.
+
+XP REPORT
+---------
+The existing CareerManager award/save path was inspected:
+- awardXp() increments and persists XP.
+- station leg rewards persist through advanceLeg().
+- ride completion persists XP and progression.
+- the HUD reads the current career profile XP.
+
+No reproducible XP failure could be established from static inspection alone.
+The XP save schema and existing player data were therefore not rewritten.
+A live end-to-end XP persistence test still requires browser gameplay.
+
+SIGNAL / DISPATCH REPORT
+------------------------
+- Starter signals initialize RED.
+- The dispatch readiness phase must complete before the randomized delay begins.
+- The randomized delay is 45–120 seconds.
+- Starter clearance is not accepted until the timer expires and the nearby route
+  check allows clearance.
+- A deterministic logic simulation using an 82.5-second delay verified no early
+  clearance and one successful final clearance.
+- There is no separate animated physical platform gate asset/system in the supplied
+  project; the platform-ready gate state is represented in the existing dispatch
+  state/UI rather than claiming a new physical gate model.
+
+VISUAL / ENVIRONMENT REPORT
+---------------------------
+- Existing sky, weather, terrain, vegetation, station, railway, lighting, audio,
+  menu, route and rendering systems were preserved.
+- Camera viewing and mobile pinch zoom were improved.
+- Train assets and original environment assets were retained.
+- This pass did not replace the complete procedural world with newly sourced
+  photogrammetry or add new geographically accurate route worlds.
+
+PERFORMANCE REPORT
+------------------
+- Existing mobile graphics and rendering configuration was retained.
+- Procedural NPCs avoid external human model downloads.
+- No broad renderer/architecture rewrite was performed.
+- Android device profiling and GPU frame-time measurements were not available.
+
+VALIDATION PERFORMED
+--------------------
+- npm run build: passed.
+- npm run lint: passed.
+- node --check server.js: passed.
+- package.json, vercel.json and metadata.json: valid JSON.
+- Relative JavaScript module imports: all resolved.
+- GLB containers: 13/13 valid glTF 2.0 headers and JSON chunks.
+- Station dispatch logic: deterministic simulation passed for an 82.5-second delay.
+- Original project assets and ZIP structure retained.
+
+NOT PERFORMED
+-------------
+- Interactive browser/WebGL visual inspection.
+- Android device testing or FPS profiling.
+- Live gameplay validation of every route, train, unlock, station, crossing and camera.
+- Live Vercel deployment.
+- Offline KTX2/Basis decoder test.
+
+REMAINING LIMITATIONS
+---------------------
+1. Basis transcoder files are not bundled; runtime access to the pinned Three.js CDN
+   is required for KTX2 texture decoding unless those files are self-hosted.
+2. No WAP-4 GLB or dedicated GLBs for tanker/BCN/container/brake-van wagons were supplied.
+3. The physical platform gate animation/model is not present; only the dispatch state
+   and HUD representation were integrated.
+4. XP behavior has not been verified in a live browser session.
+5. Full visual realism, clipping, lighting and Android performance need real runtime
+   testing before being described as completely validated.
+6. Existing physical route geometry remains the source of truth; no new route worlds
+   or unsupported real-world operating data were fabricated.
+
+This report distinguishes source-level changes and checks from tests that require
+a running browser or Android device.

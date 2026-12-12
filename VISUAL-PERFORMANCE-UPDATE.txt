@@ -1,0 +1,67 @@
+LocoPilot Simulator India — Visual & Performance Update
+
+Changes applied to the existing project:
+
+1. Train consist spacing
+   - Reduced the visual inter-vehicle spacing while preserving train IDs and train physics.
+   - Adjusted GLB fitting so the model fills its intended longitudinal vehicle envelope instead of becoming visibly short due to width/height constraints.
+
+2. 360-degree chase camera
+   - Chase camera horizontal orbit now wraps through a full 360 degrees.
+   - Expanded vertical look range while retaining camera smoothing and existing cabin/coach modes.
+   - HUD chase label now reads “360° Chase”. Drag on the game view to orbit.
+
+3. Station-area environment
+   - Reduced the number of buildings close to stations.
+   - Moved remaining station-side buildings farther from the tracks.
+   - Replaced near-station high-rise/commercial choices with low-rise railway-colony homes.
+   - Suppressed distant skyline towers in station approach chunks.
+
+4. House model detail
+   - Added facade window frames/mullions, awnings, side windows, parapets and balcony rail details to the existing procedural house prototypes.
+
+5. Sun and shadows
+   - Added a visible 3D sun sphere and soft halo synchronized to the existing sun direction, weather and day/night system.
+   - Existing directional sunlight and real-time shadow system remain active and configurable.
+
+6. Mobile performance and controls
+   - Disabled costly MSAA antialiasing on touch devices while preserving desktop antialiasing.
+   - Reduced mobile pixel-ratio caps to lower GPU fill-rate load.
+   - Added small touch-target/focus visual polish without changing control actions.
+
+Preservation:
+- Existing localStorage keys and save systems were not modified.
+- Existing train IDs, XP/unlock requirements, route, physics, brake/throttle logic, audio, weather, UI flows, decoder setup and Vercel configuration were retained.
+- GLB files remain in the existing /models directory; all 13 source GLBs are included.
+
+Validation performed:
+- JavaScript syntax checks: all project JS files passed.
+- Relative module import checks: all resolved.
+- Local HTTP asset checks: index, key JS modules and all 13 GLB URLs passed (20/20).
+- GLB container/version/required Meshopt + KTX2 extension checks: 13/13 passed.
+- ZIP integrity checked after packaging.
+
+Not performed:
+- Full interactive browser rendering, Android device profiling, train coupling visual verification in motion, or Vercel deployment test. These require a real browser/device session with the Three.js CDN and Basis transcoder reachable.
+
+
+LocoPilot Simulator India — HUD, Clarity & Braking Patch
+
+1. Mobile rendering clarity
+   - Enabled renderer MSAA antialiasing on touch devices as well as desktop.
+   - Raised mobile and desktop pixel-ratio caps for sharper trackside geometry and HUD scene edges.
+   - Existing graphics quality setting remains respected.
+
+2. Station dispatch timer
+   - Added a countdown chip to the top-left signal panel while stopped at a station.
+   - The countdown uses the existing departure sequence state; when it reaches zero, the existing starter-clear callback changes the starter signal to GREEN.
+   - Timer hides after departure clearance and does not create a separate timer or bypass dispatch conditions.
+
+3. Service braking
+   - Reduced service brake deceleration coefficient from 21.5 to 2.8, retaining the existing progressive brake-pressure ramp and stronger emergency-brake multiplier.
+   - Existing traction, rolling resistance, derailment behavior and controls remain in place.
+
+4. Skeleton clone runtime fix
+   - Added the missing Three.js SkeletonUtils module import used by makeHuman().
+
+Validation: all JavaScript files pass Node syntax checks; ZIP integrity checked. Browser/device rendering and driving tests were not performed.

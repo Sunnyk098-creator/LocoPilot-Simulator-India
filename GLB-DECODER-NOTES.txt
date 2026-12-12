@@ -1,0 +1,32 @@
+LocoPilot GLB decoder integration
+=================================
+
+Inspected the supplied Tejas GLB and all 13 GLB files bundled in this project.
+
+Detected on all 13 bundled models:
+- GLB / glTF 2.0
+- EXT_meshopt_compression (required)
+- KHR_texture_basisu (required; embedded KTX2 textures)
+- KHR_mesh_quantization (required)
+- KHR_materials_emissive_strength (used)
+
+Three.js 0.170.0 integration:
+- GLTFLoader
+- MeshoptDecoder
+- KTX2Loader + Basis transcoder
+- No Draco decoder required by the inspected files.
+
+The project already uses a pinned Three.js 0.170.0 import map. The MeshoptDecoder
+and KTX2Loader modules are imported from that same Three.js version. KTX2Loader's
+Basis transcoder assets are requested from the matching version-pinned unpkg URL:
+https://unpkg.com/three@0.170.0/examples/jsm/libs/basis/
+
+Those Basis JS/WASM files were not present in the uploaded project and could not
+be downloaded into this ZIP in the current offline build environment. Therefore
+they are loaded from the pinned CDN at runtime; the game needs network access to
+that CDN for KTX2 texture transcoding. For fully offline deployment, copy the
+matching Three.js 0.170.0 examples/jsm/libs/basis/ directory into the project
+and change setTranscoderPath() in js/glb-models.js to that local directory.
+
+GLB assets remain in the project's original /models directory. The Vercel static
+build configuration now explicitly includes models/**/*.

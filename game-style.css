@@ -1001,6 +1001,27 @@ body {
   width: 100%;
 }
 
+/* Station departure countdown shown inside the top-left signal panel. */
+.dispatch-timer {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 5px;
+  padding: 2px 6px;
+  border: 1px solid rgba(250, 204, 21, 0.48);
+  border-radius: 5px;
+  color: #fde68a;
+  background: rgba(120, 82, 8, 0.28);
+  font: 700 10px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: nowrap;
+  letter-spacing: .03em;
+}
+.dispatch-timer.gate-open {
+  color: #86efac;
+  border-color: rgba(34, 197, 94, .55);
+  background: rgba(20, 83, 45, .30);
+}
+.dispatch-timer.hidden { display: none !important; }
+
 /* Top-Left Signal Mast Card */
 .h-sig {
   background: rgba(9, 15, 22, 0.90);
@@ -3265,7 +3286,7 @@ body {
 .garage-train-card.active { border-color:#facc15; background:linear-gradient(110deg,#facc1519,#2563eb18); }
 .garage-train-card.locked { opacity:.46; }
 .garage-train-swatch { width:7px;height:38px;flex-shrink:0;border-radius:5px;background:linear-gradient(#ef4444,#fef3c7); }
-.garage-train-swatch.diesel {background:linear-gradient(#c2410c,#fef3c7)} .garage-train-swatch.rajdhani{background:linear-gradient(#dc2626,#fef3c7)} .garage-train-swatch.shatabdi{background:linear-gradient(#60a5fa,#fef3c7)} .garage-train-swatch.freight{background:linear-gradient(#15803d,#fef3c7)} .garage-train-swatch.vande{background:linear-gradient(#2563eb,#e0f2fe)} .garage-train-swatch.steam{background:linear-gradient(#52525b,#d4d4d8)} .garage-train-swatch.local{background:linear-gradient(#9333ea,#fef3c7)}
+.garage-train-swatch.diesel {background:linear-gradient(#c2410c,#fef3c7)} .garage-train-swatch.rajdhani{background:linear-gradient(#dc2626,#fef3c7)} .garage-train-swatch.shatabdi{background:linear-gradient(#60a5fa,#fef3c7)} .garage-train-swatch.freight{background:linear-gradient(#15803d,#fef3c7)} .garage-train-swatch.vande{background:linear-gradient(#2563eb,#e0f2fe)} .garage-train-swatch.steam{background:linear-gradient(#52525b,#d4d4d8)} .garage-train-swatch.local{background:linear-gradient(#9333ea,#fef3c7)} .garage-train-swatch.duronto{background:linear-gradient(#4c8e3b,#fef3c7)} .garage-train-swatch.garib{background:linear-gradient(#2f7d47,#fef3c7)} .garage-train-swatch.tejas{background:linear-gradient(#e07d18,#fef3c7)} .garage-train-swatch.humsafar{background:linear-gradient(#2b5fa8,#fef3c7)}
 .garage-train-meta {display:flex;flex-direction:column;gap:3px;min-width:0;flex:1} .garage-train-meta strong{font:700 14px 'Rajdhani',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .garage-train-meta small{font-size:9px;color:#91a5bc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .garage-train-state {font:800 9px 'JetBrains Mono',monospace;color:#4ade80;flex-shrink:0} .garage-train-card.locked .garage-train-state{color:#94a3b8}
 .loco-garage-card footer {display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-top:1px solid #ffffff14} .garage-save-note{font-size:10px;color:#8da4be} .garage-back{padding:9px 14px;border:1px solid #7dd3fc40;border-radius:9px;background:#102744;color:#e0f2fe;font-weight:800;font-size:10px}

@@ -7,9 +7,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#0b1219" />
   <title>LocoPilot Simulator India — Indian Railway Simulator</title>
-  <meta name="description" content="3D Indian Railway train simulator featuring the Delhi Junction (DLI) to Gorakhpur Junction (GKP) corridor with multiple locomotives, dynamic weather, stations, and cab controls." />
+  <meta name="description" content="3D Indian Railway train simulator featuring multiple locomotives, passenger and freight trains, dynamic weather, routes, stations, and cab controls." />
   <meta property="og:title" content="LocoPilot Simulator India — Indian Railway Simulator" />
-  <meta property="og:description" content="3D Indian Railway train simulator featuring the Delhi Junction (DLI) to Gorakhpur Junction (GKP) corridor with multiple locomotives, dynamic weather, stations, and cab controls." />
+  <meta property="og:description" content="3D Indian Railway train simulator featuring multiple locomotives, passenger and freight trains, dynamic weather, routes, stations, and cab controls." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Rajdhani:wght@600;700&display=swap" />
@@ -84,7 +84,7 @@
 
       <div class="splash-kicker">INDIAN RAILWAYS TRACTION DIVISION</div>
       <h1 class="splash-title">LOCOPILOT SIMULATOR <span class="splash-accent">INDIA</span></h1>
-      <p class="splash-sub">Delhi Junction (DLI) to Gorakhpur Junction (GKP) • Broad Gauge Simulation</p>
+      <p class="splash-sub">Indian Railways • Broad Gauge Simulation</p>
       <div class="splash-rail-pulse" aria-hidden="true"><span></span></div>
     </div>
   </section>
@@ -174,7 +174,7 @@
         <div class="route-title-row">
           <div class="route-title-group">
             <h1 class="route-title" id="menu-route-title">DLI <span class="gold">→</span> GKP</h1>
-            <p class="route-subtitle" id="menu-route-sub">Delhi Junction to Gorakhpur Junction • 12556 Gorakhdham Express</p>
+            <p class="route-subtitle" id="menu-route-sub">Choose your route and train</p>
           </div>
         </div>
 
@@ -211,7 +211,7 @@
         <button class="train-pick-btn active" type="button" data-train="express">
           <span class="swatch red-cream"></span>
           <div class="tp-meta">
-            <strong>WAP-4 Express</strong>
+            <strong>Express</strong>
             <small>10 ICF • 110 km/h</small>
           </div>
           <span class="tp-lock" data-lock="express">READY</span>
@@ -219,7 +219,7 @@
         <button class="train-pick-btn" type="button" data-train="diesel">
           <span class="swatch alco-orange"></span>
           <div class="tp-meta">
-            <strong>WDM-3A Diesel</strong>
+            <strong>Diesel Express</strong>
             <small>ALCO • 110 km/h</small>
           </div>
           <span class="tp-lock" data-lock="diesel">250 XP</span>
@@ -227,7 +227,7 @@
         <button class="train-pick-btn" type="button" data-train="rajdhani">
           <span class="swatch wap7-raj"></span>
           <div class="tp-meta">
-            <strong>WAP-7 Rajdhani</strong>
+            <strong>Rajdhani Express</strong>
             <small>10 LHB • 130 km/h</small>
           </div>
           <span class="tp-lock" data-lock="rajdhani">600 XP</span>
@@ -235,7 +235,7 @@
         <button class="train-pick-btn" type="button" data-train="shatabdi">
           <span class="swatch shatabdi-blue"></span>
           <div class="tp-meta">
-            <strong>WAP-5 Shatabdi</strong>
+            <strong>Shatabdi Express</strong>
             <small>10 LHB • 150 km/h</small>
           </div>
           <span class="tp-lock" data-lock="shatabdi">800 XP</span>
@@ -243,7 +243,7 @@
         <button class="train-pick-btn" type="button" data-train="freight">
           <span class="swatch wag9-green"></span>
           <div class="tp-meta">
-            <strong>WAG-9 Freight</strong>
+            <strong>Freight</strong>
             <small>14 Wagons • 85 km/h</small>
           </div>
           <span class="tp-lock" data-lock="freight">1000 XP</span>
@@ -259,7 +259,7 @@
         <button class="train-pick-btn" type="button" data-train="steam">
           <span class="swatch wp-steam"></span>
           <div class="tp-meta">
-            <strong>WP 7200 Steam</strong>
+            <strong>Heritage Special</strong>
             <small>Heritage • 90 km/h</small>
           </div>
           <span class="tp-lock" data-lock="steam">2200 XP</span>
@@ -267,7 +267,7 @@
         <button class="train-pick-btn" type="button" data-train="local">
           <span class="swatch emu-purple"></span>
           <div class="tp-meta">
-            <strong>MEMU / EMU Local</strong>
+            <strong>MEMU</strong>
             <small>6-Car • 100 km/h</small>
           </div>
           <span class="tp-lock" data-lock="local">2800 XP</span>
@@ -291,7 +291,7 @@
       <div class="sim-modal-head">
         <span class="route-badge">SIMULATION PAUSED</span>
         <h2 class="sim-modal-title">LOCOPILOT SIMULATOR INDIA</h2>
-        <p id="pause-consist-label" class="sim-modal-sub">DLI → GKP • 12556 Gorakhdham Express</p>
+        <p id="pause-consist-label" class="sim-modal-sub">Current route • Express</p>
       </div>
 
       <div class="pause-option-list">
@@ -636,7 +636,7 @@
     <!-- STATION ARRIVAL BANNER -->
     <div id="arrival-banner" class="arrival-banner hidden">
       <span class="arrival-tag">STATION ARRIVAL</span>
-      <strong id="arrival-station-name">DELHI JUNCTION (DLI)</strong>
+      <strong id="arrival-station-name">CURRENT STATION</strong>
       <span id="arrival-subtext">Platform 1 • Operate Left / Right Doors for passenger boarding</span>
     </div>
 
@@ -684,7 +684,7 @@
       <div class="drawer-head">
         <div>
           <span class="route-badge" id="rd-corridor-badge">CORRIDOR TIMETABLE • DLI → GKP</span>
-          <h3 id="rd-title">Next: Ghaziabad (GZB)</h3>
+          <h3 id="rd-title">Next station</h3>
         </div>
         <button id="route-drawer-close" class="drawer-close-btn" type="button" title="Close Route Panel">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -693,11 +693,11 @@
       <div class="rd-summary-grid">
         <div class="rd-stat">
           <small>CURRENT STATION</small>
-          <strong id="rd-current-st">Delhi Junction (DLI)</strong>
+          <strong id="rd-current-st">Current station</strong>
         </div>
         <div class="rd-stat">
           <small>NEXT STATION</small>
-          <strong id="rd-next-st">Ghaziabad (GZB) • 20.4 km</strong>
+          <strong id="rd-next-st">Next station • -- km</strong>
         </div>
       </div>
       <div class="rd-progress-wrap">
@@ -742,6 +742,7 @@
               <small>RAIL SIGNAL</small>
               <span id="hud-clock-text" class="clock-chip">08:00</span>
               <span id="h-status-tag" class="ok">ON TIME</span>
+              <span id="hud-dispatch-timer" class="dispatch-timer hidden" aria-live="polite">DISPATCH 00:00</span>
             </div>
             <div class="sig-main-line">
               <b id="hud-sig-dist">320 m</b>

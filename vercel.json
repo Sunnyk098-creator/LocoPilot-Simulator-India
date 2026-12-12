@@ -15,15 +15,15 @@
       "use": "@vercel/static"
     },
     {
+      "src": "models/**/*",
+      "use": "@vercel/static"
+    },
+    {
       "src": "audio/**/*",
       "use": "@vercel/static"
     },
     {
       "src": "public/**/*",
-      "use": "@vercel/static"
-    },
-    {
-      "src": "js/models/**/*",
       "use": "@vercel/static"
     }
   ],
