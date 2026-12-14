@@ -627,6 +627,21 @@ export function pushIndianApartmentBlock(b, q, A, x, y, z, ry, r, tallBias = 0) 
   b.box(-W * 0.24, Htot + 2.95, -D * 0.16, 3.6, 0.18, 3.8, p.trim);
   b.cyl(W * 0.26, Htot + 0.4, -D * 0.15, 0.68, 1.45, r() < 0.5 ? 0x15181c : 0x0284c7);
   b.cyl(W * 0.08, Htot + 0.4, -D * 0.22, 0.55, 1.25, r() < 0.5 ? 0x15181c : 0xf5f5f4);
+  // Rooftop solar hot-water / PV installation, common on contemporary Indian apartments.
+  if (r() < 0.72) {
+    const panelZ = -D * 0.08;
+    b.box(-W * 0.25, Htot + 0.16, panelZ, W * 0.30, 0.12, D * 0.34, 0x475569);
+    for (let pi = 0; pi < 3; pi++) {
+      b.box(-W * 0.25 + (pi - 1) * (W * 0.085), Htot + 0.34, panelZ,
+        W * 0.075, 0.08, D * 0.30, pi === 1 ? 0x1d4ed8 : 0x164e83);
+    }
+    b.box(-W * 0.25, Htot + 0.40, panelZ, W * 0.31, 0.045, 0.07, 0x94a3b8);
+  }
+  // Small rooftop antenna and parapet corner service vent break up repeated roof silhouettes.
+  if (r() < 0.58) {
+    b.cyl(W * 0.39, Htot + 1.05, D * 0.20, 0.045, 2.1, 0x64748b);
+    b.box(W * 0.39, Htot + 2.05, D * 0.20, 0.95, 0.08, 0.08, 0x94a3b8);
+  }
 
   if (q && r() < 0.45) {
     q.quad(W * 0.5 + 0.06, Htot - 2.6, 0, Math.min(D * 0.85, 6.2), 1.9, Math.PI * 0.5, A[adKey(r())]);
@@ -707,9 +722,18 @@ export function pushIndianVillageCompound(b, x, y, z, ry, r) {
   [-W * 0.44, 0, W * 0.44].forEach((px) => {
     b.box(px, 0.35, D * 0.5 + 1.55, 0.26, 2.3, 0.26, 0xf8f5ee);
   });
-  // Painted wooden door & shuttered windows
+  // Painted wooden door, traditional frame, ventilator and shuttered windows
   b.box(-1.2, 0.35, D * 0.5 - 0.38, 1.15, 2.05, 0.08, 0x1d4e89);
+  b.box(-1.2, 1.42, D * 0.5 - 0.31, 1.32, 0.10, 0.12, 0xd6b58a);
+  b.box(-1.2, 0.35, D * 0.5 - 0.31, 1.32, 2.18, 0.10, 0x8a5438);
+  b.box(-1.2, 2.62, D * 0.5 - 0.34, 0.82, 0.28, 0.10, 0xe9dfc8);
   b.box( 1.6, 1.35, D * 0.5 - 0.38, 1.10, 1.05, 0.08, 0x26323c, 0, 0.45);
+  b.box( 1.6, 1.35, D * 0.5 - 0.29, 1.26, 1.20, 0.08, 0xd9d0bd);
+  b.box( 1.6, 1.35, D * 0.5 - 0.23, 0.08, 1.02, 0.05, 0xb9a98e);
+  b.box( 1.6, 1.35, D * 0.5 - 0.23, 1.08, 0.07, 0.05, 0xb9a98e);
+  // Small verandah plinth steps and a shaded roof-edge fascia add readable depth at distance.
+  b.box(-1.2, 0.12, D * 0.5 + 0.05, 1.65, 0.20, 0.62, 0x9b8a75);
+  b.box(0, 3.35, D * 0.5 + 1.68, W + 0.85, 0.13, 0.18, rc);
   b.pop();
 }
 
