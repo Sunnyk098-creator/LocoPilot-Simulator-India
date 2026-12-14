@@ -13,12 +13,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Rajdhani:wght@600;700&display=swap" />
+  <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="stylesheet" href="./style.css" />
   <style>
     html, body { background: #040914; color: #f4f7fb; font-family: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; margin: 0; width: 100%; height: 100%; overflow: hidden; }
     .boot-overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 50% 35%, #0d1f3d 0%, #050b17 62%, #02050c 100%); font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif; }
-    #splash-screen { z-index: 200; }
-    #loading-screen { z-index: 190; }
+    #splash-screen { z-index: 300 !important; padding: 0; background: #07111f !important; opacity: 1; }
+    #splash-screen .splash-image { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; }
+    #loading-screen { z-index: 220; }
   </style>
   <script type="importmap">
     {
@@ -30,76 +32,16 @@
   </script>
 </head>
 <body>
-  <!-- PREMIUM SPLASH SCREEN -->
+  <!-- IMAGE-BASED SPLASH SCREEN -->
   <section id="splash-screen" class="boot-overlay splash-screen" aria-label="LocoPilot Simulator India Splash">
-    <div class="boot-grid-bg" aria-hidden="true"></div>
-    <div class="boot-glow-orb" aria-hidden="true"></div>
-    <div class="splash-stage">
-      <div class="splash-emblem-wrap" aria-hidden="true">
-        <div class="splash-ring-outer"></div>
-        <div class="splash-ring-inner"></div>
-        <svg class="splash-loco-svg" viewBox="0 0 140 140" width="112" height="112" fill="none">
-          <defs>
-            <linearGradient id="locoGold" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="#fde68a"/>
-              <stop offset="50%" stop-color="#f5c518"/>
-              <stop offset="100%" stop-color="#d97706"/>
-            </linearGradient>
-            <linearGradient id="locoBlue" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stop-color="#38bdf8"/>
-              <stop offset="100%" stop-color="#1d4ed8"/>
-            </linearGradient>
-          </defs>
-          <!-- 25kV OHE Contact Wire & Diamond Pantograph -->
-          <line x1="22" y1="14" x2="118" y2="14" stroke="#38bdf8" stroke-width="1.6" stroke-opacity="0.65" stroke-dasharray="4 3"/>
-          <polyline points="56,34 70,15 84,34" stroke="url(#locoGold)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-          <polyline points="52,34 88,34" stroke="#93c5fd" stroke-width="2" stroke-linecap="round"/>
-          <!-- Locomotive Body Silhouette -->
-          <path d="M40 42 C40 36 45 34 52 34 L88 34 C95 34 100 36 100 42 L104 92 C104 97 100 100 94 100 L46 100 C40 100 36 97 36 92 Z" fill="#0d1b32" stroke="url(#locoBlue)" stroke-width="2.4"/>
-          <!-- Roof Marker Lamp -->
-          <rect x="63" y="29" width="14" height="5" rx="2.5" fill="url(#locoGold)"/>
-          <!-- Split Cab Windshields -->
-          <rect x="44" y="45" width="22" height="17" rx="3" fill="#081224" stroke="#60a5fa" stroke-width="1.6"/>
-          <rect x="74" y="45" width="22" height="17" rx="3" fill="#081224" stroke="#60a5fa" stroke-width="1.6"/>
-          <line x1="48" y1="58" x2="62" y2="49" stroke="#93c5fd" stroke-width="1.2" stroke-opacity="0.5"/>
-          <line x1="78" y1="58" x2="92" y2="49" stroke="#93c5fd" stroke-width="1.2" stroke-opacity="0.5"/>
-          <!-- Central Nose Stripe & Gold Accent -->
-          <path d="M38 72 L70 67 L102 72 L103 80 L70 75 L37 80 Z" fill="url(#locoGold)"/>
-          <!-- Twin High-Intensity Headlights -->
-          <circle cx="50" cy="87" r="5" fill="#fef08a" stroke="#f59e0b" stroke-width="1.4"/>
-          <circle cx="90" cy="87" r="5" fill="#fef08a" stroke="#f59e0b" stroke-width="1.4"/>
-          <circle cx="50" cy="87" r="2.2" fill="#ffffff"/>
-          <circle cx="90" cy="87" r="2.2" fill="#ffffff"/>
-          <!-- Central Coupler & Buffer Beam -->
-          <rect x="62" y="83" width="16" height="8" rx="2" fill="#1e293b" stroke="#64748b" stroke-width="1.4"/>
-          <path d="M46 100 L94 100 L98 106 L42 106 Z" fill="#1e3a5f" stroke="#38bdf8" stroke-width="1.2"/>
-          <!-- Converging Steel Tracks -->
-          <line x1="48" y1="106" x2="26" y2="128" stroke="#94a3b8" stroke-width="2.6" stroke-linecap="round"/>
-          <line x1="92" y1="106" x2="114" y2="128" stroke="#94a3b8" stroke-width="2.6" stroke-linecap="round"/>
-          <line x1="41" y1="112" x2="99" y2="112" stroke="url(#locoGold)" stroke-width="1.8" stroke-opacity="0.7"/>
-          <line x1="34" y1="119" x2="106" y2="119" stroke="#38bdf8" stroke-width="1.6" stroke-opacity="0.55"/>
-          <line x1="28" y1="126" x2="112" y2="126" stroke="#38bdf8" stroke-width="1.5" stroke-opacity="0.35"/>
-        </svg>
-      </div>
-
-      <div class="splash-kicker">INDIAN RAILWAYS TRACTION DIVISION</div>
-      <h1 class="splash-title">LOCOPILOT SIMULATOR <span class="splash-accent">INDIA</span></h1>
-      <p class="splash-sub">Indian Railways • Broad Gauge Simulation</p>
-      <div class="splash-rail-pulse" aria-hidden="true"><span></span></div>
-    </div>
+    <img class="splash-image" src="./Splash_screen.png" alt="Indian railway locomotive at a bright station" />
   </section>
 
   <!-- UNOBSTRUCTED LIVE 3D LOADING SCREEN -->
   <section id="loading-screen" class="boot-overlay loading-screen live-backdrop" aria-label="Loading Simulator">
     <div class="loading-top-corner">
       <div class="loading-brand-badge">
-        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <rect x="4" y="3" width="16" height="14" rx="3"/>
-          <line x1="4" y1="11" x2="20" y2="11"/>
-          <line x1="8" y1="21" x2="6" y2="17"/>
-          <line x1="16" y1="21" x2="18" y2="17"/>
-        </svg>
-        <span>LOCOPILOT SIMULATOR INDIA</span>
+        <img class="brand-lable-img loading-lable-img" src="./menu-brand-logo.png" alt="LocoPilot Simulator India" onerror="this.hidden=true;this.nextElementSibling.hidden=false" /><span class="brand-lable-fallback" hidden>LOCOPILOT SIMULATOR INDIA</span>
       </div>
       <span class="loading-corridor-tag" id="loading-route-tag">DLI → GKP • 724.1 KM</span>
     </div>
@@ -146,17 +88,7 @@
       <header class="route-header">
         <div class="route-top-strip">
           <div class="route-brand-pill">
-            <svg class="menu-india-flag" viewBox="0 0 36 24" width="28" height="19" role="img" aria-label="Indian national flag">
-  <rect x="1" y="1" width="34" height="22" rx="2" fill="#fff" stroke="#dbeafe" stroke-width=".6"/>
-  <path d="M1.5 1.5H34.5V8.5H1.5Z" fill="#FF9933"/>
-  <path d="M1.5 15.5H34.5V22.5H1.5Z" fill="#138808"/>
-  <circle cx="18" cy="12" r="3.1" fill="none" stroke="#000080" stroke-width=".75"/>
-  <circle cx="18" cy="12" r=".55" fill="#000080"/>
-  <g stroke="#000080" stroke-width=".35">
-    <path d="M18 8.9V15.1M14.9 12H21.1M15.8 9.8L20.2 14.2M20.2 9.8L15.8 14.2"/>
-  </g>
-</svg>
-            <span class="route-badge">LOCOPILOT SIMULATOR INDIA</span>
+            <img class="brand-lable-img menu-lable-img" src="./menu-brand-logo.png" alt="LocoPilot Simulator India" onerror="this.hidden=true;this.nextElementSibling.hidden=false" /><span class="brand-lable-fallback route-badge" hidden>LOCOPILOT SIMULATOR INDIA</span>
           </div>
           <div class="route-top-actions">
             <div class="menu-xp-chip" id="menu-xp-chip">

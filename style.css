@@ -3564,3 +3564,66 @@ body {
   .hud-btn:active,
   .emg-stop-btn:active { filter: brightness(1.18); transform: translateY(1px); }
 }
+
+
+/* === Splash / loading layering and refined glass loader === */
+#splash-screen { z-index:300 !important; background:#07111f !important; }
+#splash-screen:not(.hidden) ~ #loading-screen,
+#splash-screen:not(.hidden) ~ #route-menu { opacity:0 !important; visibility:hidden !important; pointer-events:none !important; }
+#loading-screen { z-index:220 !important; background:linear-gradient(135deg,#07111f 0%,#102b48 48%,#06101e 100%) !important; }
+#loading-screen:not(.hidden):not(.is-exiting) ~ #route-menu { opacity:0 !important; visibility:hidden !important; pointer-events:none !important; }
+
+#loading-screen.yard-ready { background:linear-gradient(180deg,rgba(3,10,22,.18),rgba(3,10,22,.12) 54%,rgba(3,10,22,.55)) !important; }
+#loading-screen .loading-top-corner { position:relative !important; inset:auto !important; align-self:flex-start !important; width:max-content !important; max-width:92vw !important; flex:0 0 auto !important; background:rgba(8,20,36,.48) !important; border:1px solid rgba(255,255,255,.28) !important; border-radius:16px !important; backdrop-filter:blur(18px) saturate(1.5) !important; -webkit-backdrop-filter:blur(18px) saturate(1.5) !important; box-shadow:0 8px 28px rgba(0,0,0,.20),inset 0 1px 0 rgba(255,255,255,.35) !important; }
+#loading-screen .loading-bottom-dock { position:relative !important; margin-top:auto !important; margin-bottom:max(14px,var(--sb)) !important; align-self:center !important; align-items:stretch !important; justify-content:flex-end !important; width:min(560px,92vw) !important; padding:0 !important; }
+#loading-screen .loading-3d-stage { display:none !important; }
+#loading-screen .loading-dock-bar-wrap { width:100% !important; min-width:0 !important; padding:14px 18px !important; background:rgba(7,18,34,.58) !important; border:1px solid rgba(255,255,255,.28) !important; border-radius:20px !important; backdrop-filter:blur(22px) saturate(1.55) !important; -webkit-backdrop-filter:blur(22px) saturate(1.55) !important; box-shadow:0 14px 40px rgba(0,0,0,.30),inset 0 1px 0 rgba(255,255,255,.28) !important; }
+#loading-screen .loading-pct,#loading-screen .loading-progress-bar,#loading-screen .loading-foot-note,#loading-screen .loading-corridor-tag { display:initial !important; }
+#loading-screen .loading-progress-bar { display:block !important; height:7px !important; }
+#loading-screen .loading-progress-fill { transition:width .45s cubic-bezier(.22,1,.36,1) !important; }
+#loading-screen .loading-status { white-space:normal !important; }
+.brand-lable-img { display:block; object-fit:contain; max-height:450px; height:clamp(24px,5.5vh,54px); width:auto; max-width:min(42vw,420px); filter:drop-shadow(0 2px 5px rgba(0,0,0,.42)) drop-shadow(0 0 7px rgba(255,255,255,.18)); image-rendering:auto; }
+.menu-lable-img { height:clamp(25px,5vh,48px); max-width:min(32vw,300px); }
+.loading-lable-img { height:clamp(26px,4.5vh,42px); max-width:min(38vw,340px); }
+.route-brand-pill .brand-lable-fallback { font-weight:800; letter-spacing:.6px; }
+
+/* Liquid-glass surfaces with readable content and restrained shine */
+.route-modal,.route-brand-pill,#menu-xp-chip,.icon-btn,.pause-option-btn,.hud-btn,.route-tab-btn,.cab-switch-btn,.cab-horn-btn,.release-brake-btn,.menu-sec-btn {
+ backdrop-filter:blur(16px) saturate(1.45) !important; -webkit-backdrop-filter:blur(16px) saturate(1.45) !important;
+ border:1px solid rgba(255,255,255,.48) !important;
+ box-shadow:0 8px 24px rgba(8,20,38,.13),inset 0 1px 0 rgba(255,255,255,.72) !important;
+}
+.route-modal { background:linear-gradient(145deg,rgba(255,255,255,.78),rgba(238,246,252,.62)) !important; }
+.route-brand-pill,#menu-xp-chip,.icon-btn,.pause-option-btn,.hud-btn,.route-tab-btn,.cab-switch-btn,.cab-horn-btn,.release-brake-btn { background-image:linear-gradient(145deg,rgba(255,255,255,.24),rgba(255,255,255,.06)) !important; }
+#start-journey-btn,.start-btn { position:relative; overflow:hidden; background:linear-gradient(120deg,rgba(255,218,104,.96),rgba(255,164,42,.88),rgba(255,222,120,.92)) !important; border:1px solid rgba(255,255,255,.82) !important; box-shadow:0 10px 30px rgba(236,153,28,.28),inset 0 1px 0 rgba(255,255,255,.92) !important; }
+#start-journey-btn::after,.start-btn::after { content:""; position:absolute; inset:-35% auto -35% -55%; width:35%; transform:skewX(-22deg); background:linear-gradient(90deg,transparent,rgba(255,255,255,.62),transparent); animation:glassSweep 4.2s ease-in-out infinite; pointer-events:none; }
+@keyframes glassSweep { 0%,62% {left:-55%;opacity:0} 70% {opacity:1} 100% {left:130%;opacity:0} }
+@keyframes jellyPop { 0%{transform:scale(1)} 32%{transform:scale(1.10,.88)} 58%{transform:scale(.94,1.06)} 78%{transform:scale(1.025,.98)} 100%{transform:scale(1)} }
+@keyframes startJellyLaunch { 0%{transform:scale(1);filter:brightness(1)} 28%{transform:scale(1.12,.88);filter:brightness(1.22) drop-shadow(0 0 14px rgba(255,196,67,.72))} 55%{transform:scale(.95,1.08);filter:brightness(1.14) drop-shadow(0 0 20px rgba(255,196,67,.6))} 100%{transform:scale(1);filter:brightness(1)} }
+.is-pressing:not(.radial-center-hub) { transform:scale(.96) !important; transition:transform .09s ease-out !important; }
+.is-jelly-pop:not(.radial-center-hub) { animation:jellyPop .48s cubic-bezier(.34,1.56,.64,1) both !important; }
+.is-start-jelly:not(.radial-center-hub) { animation:startJellyLaunch .62s cubic-bezier(.34,1.56,.64,1) both !important; }
+@media (max-width:900px) and (orientation:landscape) { .brand-lable-img {max-height:450px;height:clamp(22px,5.8vh,42px)} .menu-lable-img {max-width:min(29vw,260px)} .loading-lable-img {max-width:min(35vw,300px)} }
+
+/* Screenshot-specific brand cleanup: show the graphic mark only, without flag or duplicate title text. */
+#route-menu .route-brand-pill {
+  display:flex !important; align-items:center !important; justify-content:center !important;
+  flex:1 1 auto !important; min-width:0 !important; width:auto !important;
+  gap:0 !important; padding:5px 8px !important; overflow:hidden !important;
+  background:rgba(255,255,255,.88) !important;
+}
+#route-menu .route-brand-pill .menu-lable-img {
+  display:block !important; width:min(100%,320px) !important; height:clamp(52px,11vh,88px) !important;
+  max-width:100% !important; max-height:450px !important; object-fit:contain !important;
+  flex:0 1 auto !important; filter:drop-shadow(0 2px 4px rgba(12,26,48,.28)) !important;
+}
+#route-menu .route-brand-pill .brand-lable-fallback { display:none !important; }
+#route-menu .menu-india-flag { display:none !important; }
+.loading-brand-badge .loading-lable-img {
+  display:block !important; width:min(300px,42vw) !important; height:clamp(40px,8vh,68px) !important;
+  max-height:450px !important; object-fit:contain !important; filter:drop-shadow(0 2px 5px rgba(0,0,0,.35)) !important;
+}
+@media (max-width:900px) and (orientation:landscape) {
+  #route-menu .route-brand-pill { padding:3px 5px !important; }
+  #route-menu .route-brand-pill .menu-lable-img { width:min(100%,270px) !important; height:clamp(42px,10vh,70px) !important; }
+}

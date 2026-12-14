@@ -1,0 +1,11 @@
+{
+  "name": "LocoPilot Simulator India",
+  "short_name": "LocoPilot India",
+  "description": "Indian railway locomotive simulator",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#07111f",
+  "theme_color": "#101a2b"
+}
