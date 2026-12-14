@@ -875,6 +875,12 @@ export class EnvironmentManager {
               clamp(1.0 - warm * 0.45 + shade - elevTint * 0.10, 0.68, 1.16)
             );
           }
+          // Regional biome palette tint (subtle, bounded to keep the world naturally bright).
+          const biomeTint = biome.tint || [1, 1, 1];
+          const colorAt = col.length - 3;
+          col[colorAt] = clamp(col[colorAt] * biomeTint[0], 0.68, 1.30);
+          col[colorAt + 1] = clamp(col[colorAt + 1] * biomeTint[1], 0.68, 1.30);
+          col[colorAt + 2] = clamp(col[colorAt + 2] * biomeTint[2], 0.68, 1.30);
         }
       }
       for (let i = 0; i < N; i++) {

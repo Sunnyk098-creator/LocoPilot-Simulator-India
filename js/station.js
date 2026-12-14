@@ -600,12 +600,17 @@ export class StationManager {
 
     if (!nearest) return { id: 'CLEAR', s: trainFrontS + 750, state: 'GREEN', aspectNum: 3, distanceMeters: 750 };
 
-    // Realistic block signal clearance: stopping cleanly before a RED block signal clears it to YELLOW after 3.2s
-    if (nearest.stationCode === 'BLK' && nearest.state === 'RED' && minDist <= 145 && Math.abs(speedKmh) < 2.5) {
+    // Progressive block clearance after a clean stop: RED -> YELLOW -> GREEN.
+    // Keep the staged delay so the signal doesn't flip instantly or remain stuck red.
+    if (nearest.stationCode === 'BLK' && minDist <= 145 && Math.abs(speedKmh) < 2.5) {
       nearest.holdClearTimer = (nearest.holdClearTimer || 0) + dt;
-      if (nearest.holdClearTimer >= 3.2) {
+      if (nearest.state === 'RED' && nearest.holdClearTimer >= 3.2) {
         nearest.state = 'YELLOW';
+      } else if (nearest.state === 'YELLOW' && nearest.holdClearTimer >= 5.0) {
+        nearest.state = 'GREEN';
       }
+    } else if (nearest.stationCode === 'BLK' && nearest.state === 'RED' && minDist > 145) {
+      nearest.holdClearTimer = 0;
     }
 
     const terminusCode = this.route.stations[this.route.stations.length - 1]?.code;

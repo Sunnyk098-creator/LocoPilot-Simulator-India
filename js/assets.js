@@ -1125,7 +1125,7 @@ export function buildTrafficSignalModel() {
   // Per-signal LED materials driven dynamically by RED / YELLOW / GREEN railway signal state
   const matRedLED   = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xff1e1e, emissiveIntensity: 0.08, roughness: 0.2 });
   const matAmberLED = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xffaa00, emissiveIntensity: 0.08, roughness: 0.2 });
-  const matGreenLED = new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x10e855, emissiveIntensity: 2.8,  roughness: 0.2 });
+  const matGreenLED = new THREE.MeshStandardMaterial({ color: 0x22ff55, emissive: 0x00ff3b, emissiveIntensity: 4.2, roughness: 0.16, metalness: 0.02 });
 
   // 1. Concrete Mounting Foundation, Base Flange & 4 Anchor Bolts (flush at y = 0)
   const plinth = new THREE.Mesh(S.plinthGeo, S.matConcrete);
@@ -1190,7 +1190,7 @@ export function buildTrafficSignalModel() {
   glowRed.position.set(0, 0.38, 0.22);
   const glowAmber = glowSprite(0xffb81c, 1.35);
   glowAmber.position.set(0, 0.00, 0.22);
-  const glowGreen = glowSprite(0x22ff66, 1.35);
+  const glowGreen = glowSprite(0x00ff3b, 1.75);
   glowGreen.position.set(0, -0.38, 0.22);
   headGrp.add(glowRed, glowAmber, glowGreen);
 
@@ -1252,7 +1252,9 @@ export function buildTrafficSignalModel() {
 
     matRedLED.emissiveIntensity   = isRed ? 2.8 : 0.06;
     matAmberLED.emissiveIntensity = isYel ? 2.8 : 0.06;
-    matGreenLED.emissiveIntensity = isGrn ? 2.8 : 0.06;
+    matGreenLED.emissiveIntensity = isGrn ? 4.2 : 0.015;
+    matGreenLED.color.setHex(isGrn ? 0x22ff55 : 0x14502b);
+    matGreenLED.emissive.setHex(isGrn ? 0x00ff3b : 0x00330b);
 
     glowRed.visible   = isRed;
     glowAmber.visible = isYel;

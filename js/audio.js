@@ -209,47 +209,70 @@ export class Sound {
     o.connect(gn); gn.connect(this.bus.sfx || this.out); o.start(t); o.stop(t + dur + .02);
   }
 
-  // Every frame: kind electric | emu | diesel | steam, power 0..1, v in m/s, ds metres moved, brake 0..1, o.inside, o.rain
+  // Every frame: kind electric | emu | diesel | steam, power 0..1, v in world m/s (~1.72x real m/s), ds metres moved, brake 0..1, o.inside, o.rain
   drive(kind, power, v, ds, brake, o = {}) {
     const c = this.ctx; if (!c) return;
-    const t = c.currentTime, set = (p, val, k = .25) => p.setTargetAtTime(val, t, k);
-    const ins = o.inside ? .78 : 1;
+    const t = c.currentTime, set = (p, val, k = .28) => p.setTargetAtTime(val, t, k);
+    const ins = o.inside ? .72 : 1;
     const pw = 1 + power * .18;
+    const speed = Math.max(0, v || 0);
 
-    // 1. Real locomotive engine audio bed: steady idle + throttle load + speed pitch
+    // Smooth speed-based playback curve: ~1.0x at low speed -> ~1.5x at medium -> up to 2.0x at high speed
+    const lowToMed = sm(1.5, 36, speed);
+    const medToHigh = sm(36, 74, speed);
+    const speedRate = Math.min(2.0, 0.94 + lowToMed * 0.56 + medToHigh * 0.50);
+
+    // 1. Real locomotive engine audio bed: steady idle + throttle load + smooth speed pitch (kept natural, never chipmunked)
     if (this.bE) {
-      const idleBase = kind === 'diesel' ? 0.24 : kind === 'steam' ? 0.14 : kind === 'emu' ? 0.14 : 0.17;
-      const loadGain = power * 0.42 + sm(1.5, 22, v) * 0.16;
-      const engineGain = (idleBase + loadGain) * (o.inside ? 0.68 : 0.92);
-      const kindPitch = kind === 'diesel' ? 0.92 : kind === 'emu' ? 1.08 : 1.0;
-      const enginePitch = Math.min(1.42, (0.84 + power * 0.28 + sm(0, 38, v) * 0.18) * kindPitch);
-      set(this.bE.g.gain, engineGain, 0.22);
-      set(this.bE.s.playbackRate, enginePitch, 0.25);
+      const idleBase = kind === 'diesel' ? 0.22 : kind === 'steam' ? 0.13 : kind === 'emu' ? 0.13 : 0.16;
+      const loadGain = power * 0.38 + sm(2.0, 48, speed) * 0.22;
+      const engineGain = (idleBase + loadGain) * (o.inside ? 0.66 : 0.92);
+      const kindPitch = kind === 'diesel' ? 0.94 : kind === 'emu' ? 1.06 : 1.0;
+      const enginePitch = Math.min(1.48, (0.90 + power * 0.22 + sm(2, 58, speed) * 0.34) * kindPitch);
+      set(this.bE.g.gain, engineGain, 0.24);
+      set(this.bE.s.playbackRate, enginePitch, 0.30);
     }
 
     // 2. Real braking audio bed: smooth continuous brake friction sound while decelerating, cleanly zeroed at stop
     if (this.bBrk) {
       const brkAmt = Math.max(0, Math.min(1, brake || 0));
-      const moving = sm(0.35, 3.2, v);
-      const activeBrake = brkAmt > 0.06 && v > 0.35;
+      const moving = sm(0.35, 3.2, speed);
+      const activeBrake = brkAmt > 0.06 && speed > 0.35;
       const brkGain = activeBrake ? moving * sm(0.05, 0.72, brkAmt) * (o.inside ? 0.62 : 0.92) : 0;
-      const brkPitch = Math.min(1.18, 0.88 + sm(2, 30, v) * 0.18 - brkAmt * 0.06);
+      const brkPitch = Math.min(1.22, 0.88 + sm(2, 34, speed) * 0.22 - brkAmt * 0.05);
       set(this.bBrk.g.gain, brkGain, activeBrake ? 0.14 : 0.18);
-      set(this.bBrk.s.playbackRate, brkPitch, 0.20);
+      set(this.bBrk.s.playbackRate, brkPitch, 0.22);
     }
 
-    // 3. Three wheel/track beds cross-faded by speed: run-medium, track clack, high-speed roar
-    if (this.bM) { set(this.bM.g.gain, sm(.4, 6, v) * (1 - .7 * sm(24, 36, v)) * .85 * ins * pw); set(this.bM.s.playbackRate, Math.min(1.18, .72 + v * .016)); }
-    if (this.bC) { set(this.bC.g.gain, sm(11, 21, v) * (1 - .45 * sm(34, 43, v)) * .55 * ins); set(this.bC.s.playbackRate, Math.min(1.25, .8 + v * .011)); }
-    if (this.bF) { set(this.bF.g.gain, sm(25, 38, v) * 1.1 * ins * pw); set(this.bF.s.playbackRate, Math.min(1.2, .88 + Math.max(0, v - 28) * .012)); }
+    // 3. Speed-proportional rolling beds: silence when stopped -> gentle low speed -> full powerful cruise
+    const movingFade = sm(0.35, 3.0, speed);
+    const overallRollScale = movingFade * (0.24 + 0.42 * sm(3, 28, speed) + 0.42 * sm(28, 64, speed));
+
+    if (this.bM) {
+      const mGain = overallRollScale * (1 - 0.62 * sm(28, 48, speed)) * 0.86 * ins * pw;
+      const mRate = Math.min(1.85, 0.92 + sm(1.5, 34, speed) * 0.55 + sm(34, 70, speed) * 0.38);
+      set(this.bM.g.gain, speed > 0.2 ? mGain : 0, speed > 0.2 ? 0.28 : 0.20);
+      set(this.bM.s.playbackRate, mRate, 0.32);
+    }
+    if (this.bC) {
+      const cGain = overallRollScale * sm(9, 24, speed) * (1 - 0.30 * sm(48, 72, speed)) * 0.62 * ins;
+      set(this.bC.g.gain, speed > 0.2 ? cGain : 0, speed > 0.2 ? 0.28 : 0.20);
+      set(this.bC.s.playbackRate, speedRate, 0.32);
+    }
+    if (this.bF) {
+      const fGain = overallRollScale * sm(22, 46, speed) * 1.08 * ins * pw;
+      const fRate = Math.min(1.96, 0.98 + sm(14, 42, speed) * 0.52 + sm(42, 74, speed) * 0.46);
+      set(this.bF.g.gain, speed > 0.2 ? fGain : 0, speed > 0.2 ? 0.28 : 0.20);
+      set(this.bF.s.playbackRate, fRate, 0.32);
+    }
 
     set(this.runBus.frequency, o.inside ? 2600 : 9000);
     if (kind === 'steam') {
       set(this.hiss.gn.gain, .02 + power * .03, .08);
       this.chuffD += ds;
-      if (this.chuffD > 1.35 && v > .3) {
+      if (this.chuffD > 1.35 && speed > .3) {
         this.chuffD = 0;
-        this.burst(500 + power * 500, Math.max(.07, .22 - Math.min(1, v / 45) * .15), .12 + power * .5, 'bandpass', .8);
+        this.burst(500 + power * 500, Math.max(.07, .22 - Math.min(1, speed / 45) * .15), .12 + power * .5, 'bandpass', .8);
       }
     } else {
       set(this.hiss.gn.gain, 0, .08);

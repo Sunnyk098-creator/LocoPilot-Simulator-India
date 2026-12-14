@@ -60,8 +60,12 @@ class IndianLocomotiveSimulator {
     this.loadingRunner = null;
     this.loading3dStageEl = null;
 
+    // Menu showcase state using real environment.js countryside spot (never alters gameplay routes/stations)
+    this.menuShowcaseS = 1400;
+    this.isJourneyLaunching = false;
     this._menuTargetLook = new THREE.Vector3();
-    this.menuOrbitAngle = 0.19;
+    // Fresh random in-game loading/menu scene angle each launch (front/three-quarter train view).
+    this.menuOrbitAngle = [0.42, 0.48, 0.52, 0.56, 0.60][Math.floor(Math.random() * 5)];
     this.safeDriveRewardTimer = 0;
     this.animate = this.animate.bind(this);
   }
@@ -122,6 +126,45 @@ class IndianLocomotiveSimulator {
     this.loadingRunner = { scene: miniScene, camera: miniCamera, root: runnerRoot, train: miniTrain };
   }
 
+  findCountrysideShowcaseS() {
+    const R = this.routeManager;
+    if (!R) return 1400;
+    const maxS = Math.min(48000, (R.totalRouteM || 60000) - 900);
+    const crossings = this.environment?.levelCrossings;
+    const flyovers = this.environment?.flyoverMeshes;
+    let fallbackS = 1400;
+    let foundFallback = false;
+
+    for (let s = 700; s < maxS; s += 200) {
+      if (R.getStationNear(s, 380)) continue;
+      if (R.getBridgeAt(s, 220)) continue;
+      if (R.getTunnelAt(s, 260)) continue;
+      if (Math.abs(R.curv(s)) > 0.0008) continue;
+      if (crossings && crossings.some((lc) => Math.abs(lc.s - s) < 180)) continue;
+      if (flyovers && flyovers.some((f) => Math.abs((f.userData?.s || 0) - s) < 220)) continue;
+      if (!foundFallback) {
+        fallbackS = s;
+        foundFallback = true;
+      }
+      if (R.getUrbanFactor(s) <= 0.22) {
+        return s;
+      }
+    }
+    return fallbackS;
+  }
+
+  applyMenuShowcaseVisibility(active) {
+    if (this.stationManager && this.stationManager.stationsGroup) {
+      this.stationManager.stationsGroup.visible = !active;
+    }
+    if (active && this.environment && this.environment.aiTrains) {
+      for (let i = 0; i < this.environment.aiTrains.length; i++) {
+        const ai = this.environment.aiTrains[i];
+        if (ai?.train?.group) ai.train.group.visible = false;
+      }
+    }
+  }
+
   renderLoadingRunner3D(progressPct = 0) {
     if (!this.loadingRunner || !this.renderer) return;
     if (!this.loading3dStageEl) this.loading3dStageEl = document.getElementById('loading-3d-stage');
@@ -174,7 +217,7 @@ class IndianLocomotiveSimulator {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.28;
+    this.renderer.toneMappingExposure = 1.38;
     this.renderer.setSize(window.innerWidth, window.innerHeight, false);
     this.renderer.shadowMap.enabled = initialSettings.realtimeShadows;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -214,10 +257,17 @@ class IndianLocomotiveSimulator {
     await report(50, 'Building Route Environment & Stations...');
     this.environment = new EnvironmentManager(this.scene, this.camera, this.renderer, this.routeManager, this.atlas, initialSettings);
     this.stationManager = new StationManager(this.scene, this.routeManager, this.atlas);
+    this.menuShowcaseS = this.findCountrysideShowcaseS();
 
     await report(72, 'Preparing Locomotive & Consists...');
     const recommendedTrainType = this.routeManager.getActiveRoute()?.recommendedTrain || 'express';
     this.train = new Train(this.scene, this.atlas, this.routeManager, recommendedTrainType);
+    this.train.s = this.menuShowcaseS;
+    this.train.bharatTrain.place(this.routeManager, this.train.s, 1, () => 0, 0);
+    if (typeof this.train.bharatTrain.setPantoLift === 'function') {
+      this.train.bharatTrain.setPantoLift(1);
+    }
+
     this.trainController = new TrainController();
     this.trainController.setTrainSpec(this.train.getSpec());
     this.trainController.setRouteMeta(this.routeManager.getActiveRoute());
@@ -226,12 +276,14 @@ class IndianLocomotiveSimulator {
     this.cameraController = new CameraController(this.camera, this.canvas, this.routeManager);
     this.fullscreenManager = new FullscreenManager(() => this.onViewportResize());
 
-    // Begin live backdrop rendering right away so loading screen shows real 3D yard
+    // Preload real environment.js countryside chunks around menuShowcaseS for instant unobstructed view
     this.isPaused = true;
     this.isReady = true;
     this.lastTime = performance.now();
+    this.applyMenuShowcaseVisibility(true);
+    this.environment.updateChunks(this.menuShowcaseS, 24);
     this.updateMenuShowcaseCamera(0);
-    this.environment.env.update(0.016, this.environment.hour, this.train.getPosition(), 0);
+    this.environment.update(0.016, this.train.s, this.train.getPosition(), 0);
     this.environment.env.syncCamera();
     requestAnimationFrame(this.animate);
 
@@ -259,11 +311,21 @@ class IndianLocomotiveSimulator {
       },
       onSelectTrain: (trainType, spec) => {
         this.train.rebuildConsist(trainType);
+        this.train.s = this.menuShowcaseS;
+        this.train.bharatTrain.place(this.routeManager, this.train.s, 1, () => 0, 0);
         this.trainController.setTrainSpec(spec);
+        if (typeof this.train.bharatTrain.setPantoLift === 'function') {
+          this.train.bharatTrain.setPantoLift(this.trainController.requiresPantograph ? 1 : 0);
+        }
         this.uiManager.syncStatusReadouts();
       },
       onSelectRoute: (routeId) => this.switchRoute(routeId),
-      onRotateShowcase: (delta) => { this.menuOrbitAngle = (this.menuOrbitAngle + delta) % (Math.PI * 2); this.updateMenuShowcaseCamera(this.elapsedTime); this.environment.env.syncCamera(); this.renderer.render(this.scene, this.camera); },
+      onRotateShowcase: (delta) => {
+        this.menuOrbitAngle = (this.menuOrbitAngle + delta) % (Math.PI * 2);
+        this.updateMenuShowcaseCamera(this.elapsedTime);
+        this.environment.env.syncCamera();
+        this.renderer.render(this.scene, this.camera);
+      },
       onTogglePause: (forceState) => {
         this.isPaused = typeof forceState === 'boolean' ? forceState : !this.isPaused;
         this.cameraController.setSuppressLook(this.isPaused);
@@ -280,6 +342,8 @@ class IndianLocomotiveSimulator {
 
     // Apply loaded settings immediately on startup & pre-warm sky/scene/shaders
     this.applyAllSettings(initialSettings, false);
+    this.applyMenuShowcaseVisibility(true);
+    this.environment.updateChunks(this.menuShowcaseS, 24);
     this.updateMenuShowcaseCamera(0);
     this.environment.env.update(0.016, this.environment.hour, this.train.getPosition(), 0);
     this.environment.env.syncCamera();
@@ -292,12 +356,28 @@ class IndianLocomotiveSimulator {
     const route = this.routeManager.setRoute(routeId);
     if (!route) return null;
     this.stationManager.rebuildForRoute();
-    this.environment.rebuildForRoute(95);
+    this.menuShowcaseS = this.findCountrysideShowcaseS();
+
+    const isMenuVisible = Boolean(this.uiManager?.routeMenu && !this.uiManager.routeMenu.classList.contains('hidden'));
+    const garageEl = document.getElementById('loco-garage-overlay');
+    const isGarageVisible = Boolean(garageEl && !garageEl.classList.contains('hidden'));
+    const showInCountryside = isMenuVisible || isGarageVisible;
+
     const origin = this.routeManager.stations[0];
+    const targetS = showInCountryside ? this.menuShowcaseS : ((origin ? origin.s : 0) + 8);
+    this.environment.rebuildForRoute(targetS);
+    this.environment.updateChunks(targetS, 24);
+
     this.train.resetDerailment();
-    this.train.s = (origin ? origin.s : 0) + 8;
+    this.train.s = targetS;
     this.train.bharatTrain.place(this.routeManager, this.train.s, 1, () => 0, 0);
+    if (typeof this.train.bharatTrain.setPantoLift === 'function') {
+      this.train.bharatTrain.setPantoLift(this.trainController.requiresPantograph ? 1 : 0);
+    }
+    this.applyMenuShowcaseVisibility(showInCountryside);
+
     this.trainController.setRouteMeta(route);
+    this.trainController.lastAnnouncedCode = null;
     this.trainController.prepareAnnouncements(this.routeManager.stations.map((s) => s.code));
     this.honkedCrossings.clear();
     this.penalizedCrossings.clear();
@@ -330,20 +410,81 @@ class IndianLocomotiveSimulator {
   }
 
   updateMenuShowcaseCamera(timeSec = 0) {
-    if (!this.train || !this.camera) return;
+    if (!this.train || !this.camera || !this.routeManager) return;
     const locoPos = this.train.getPosition();
-    const swayX = Math.sin(timeSec * 0.28) * 0.28;
-    const swayY = Math.cos(timeSec * 0.22) * 0.10;
-    this.camera.fov = 50;
+    const s = this.train.s;
+
+    // Derive the locomotive's real forward direction from the route tangent.
+    const dx = this.routeManager.cx(s + 4) - this.routeManager.cx(s - 4);
+    const dz = (-(s + 4)) - (-(s - 4));
+    const trackHeading = Math.atan2(dz, dx);
+    const forward = new THREE.Vector3(Math.cos(trackHeading), 0, Math.sin(trackHeading)).normalize();
+    const rightTrack = new THREE.Vector3(-forward.z, 0, forward.x).normalize();
+    const swayX = Math.sin(timeSec * 0.28) * 0.16;
+    const swayY = Math.cos(timeSec * 0.22) * 0.08;
+
+    this.camera.fov = 44;
     this.camera.near = 0.3;
     this.camera.updateProjectionMatrix();
-    this._menuTargetLook.set(locoPos.x - 7.8, locoPos.y + 2.75, locoPos.z + 5.0);
-    const orbitRadius = 27.0;
-    const orbit = this.menuOrbitAngle;
-    this.camera.position.set(
-      this._menuTargetLook.x + orbitRadius * Math.sin(orbit) + swayX,
-      this._menuTargetLook.y - 0.20 + swayY,
-      this._menuTargetLook.z - orbitRadius * Math.cos(orbit)
+
+    const garageEl = document.getElementById('loco-garage-overlay');
+    const isGarageOpen = Boolean(garageEl && !garageEl.classList.contains('hidden'));
+
+    // Focus slightly near the front cab/nose so the front face & coaches frame cleanly
+    const focusPoint = locoPos.clone()
+      .add(forward.clone().multiplyScalar(2.0));
+    focusPoint.y += 2.35;
+
+    if (isGarageOpen) {
+      const orbit = this.menuOrbitAngle ?? 0.48;
+      const radius = 27.5;
+      this.camera.position.copy(focusPoint)
+        .add(forward.clone().multiplyScalar(radius * Math.cos(orbit)))
+        .add(rightTrack.clone().multiplyScalar(radius * Math.sin(orbit) + swayX));
+      this.camera.position.y = locoPos.y + 5.2 + swayY;
+    } else {
+      // Side-offset three-quarter front view from the left/open side of the rail corridor
+      const orbit = THREE.MathUtils.clamp(this.menuOrbitAngle ?? 0.48, 0.36, 0.62);
+      const cameraDistance = 24.5;
+      const lateral = cameraDistance * Math.tan(orbit) + swayX;
+      this.camera.position.copy(focusPoint)
+        .add(forward.clone().multiplyScalar(cameraDistance))
+        .add(rightTrack.clone().multiplyScalar(lateral));
+      this.camera.position.y = locoPos.y + 4.9 + swayY;
+    }
+
+    // Measure unobstructed viewport left of the menu/garage panel.
+    const loadingActive = document.getElementById('loading-screen')?.classList.contains('hidden') === false;
+    let openFraction = 1.0;
+    if (!loadingActive) {
+      const panelEl = document.querySelector('#loco-garage-overlay:not(.hidden) .loco-garage-head')
+        || document.querySelector('#route-menu .route-modal');
+      if (panelEl && window.innerWidth > 0) {
+        openFraction = THREE.MathUtils.clamp(panelEl.getBoundingClientRect().left / window.innerWidth, 0.28, 1.0);
+      }
+    }
+
+    // Exact angular camera yaw rightwards so focusPoint projects cleanly to the left open space
+    // (never clipped by the right-side menu card, even on wide mobile landscape viewports).
+    const toFocus = focusPoint.clone().sub(this.camera.position);
+    const horizLen = Math.hypot(toFocus.x, toFocus.z) || 1;
+    const ux = toFocus.x / horizLen;
+    const uz = toFocus.z / horizLen;
+    const rx = -uz;
+    const rz = ux;
+
+    const desiredNDC = openFraction < 0.96 ? (openFraction * 0.80 - 1.0) : 0;
+    const halfFovRad = THREE.MathUtils.degToRad(this.camera.fov * 0.5);
+    const theta = Math.atan(-desiredNDC * Math.tan(halfFovRad) * (this.camera.aspect || 1.77));
+    const cosT = Math.cos(theta);
+    const sinT = Math.sin(theta);
+
+    const lookDirX = ux * cosT + rx * sinT;
+    const lookDirZ = uz * cosT + rz * sinT;
+    this._menuTargetLook.set(
+      this.camera.position.x + lookDirX * horizLen,
+      focusPoint.y,
+      this.camera.position.z + lookDirZ * horizLen
     );
     this.camera.lookAt(this._menuTargetLook);
   }
@@ -356,10 +497,12 @@ class IndianLocomotiveSimulator {
     const finalDestination = stations[stations.length - 1];
     const activeRoute = this.routeManager.getActiveRoute();
 
+    this.applyMenuShowcaseVisibility(false);
     this.routeManager.reset();
     this.stationManager.resetSignals();
     this.train.resetDerailment();
     this.train.s = origin.s + 8;
+    this.environment.updateChunks(this.train.s, 24);
     this.train.bharatTrain.place(this.routeManager, this.train.s, 1, () => 0, 0);
     this.trainController.setTrainSpec(this.train.getSpec());
     this.trainController.setRouteMeta(activeRoute);
@@ -407,10 +550,13 @@ class IndianLocomotiveSimulator {
       if (statusEl && statusText) statusEl.textContent = statusText;
     };
 
+    this.isJourneyLaunching = true;
     if (loadingEl) {
+      await waitMs(220); // brief buffer to let the delegated Start launch jelly animation play
       updateCard(8, 'Preparing Locomotive & Consist...');
       loadingEl.classList.add('live-backdrop');
       loadingEl.classList.remove('hidden', 'is-exiting');
+      loadingEl.classList.remove('yard-ready');
     }
 
     // Unlock Web Audio cleanly within user gesture before buffering tracks
@@ -429,6 +575,7 @@ class IndianLocomotiveSimulator {
     this.updateMenuShowcaseCamera(this.elapsedTime);
     this.environment.env.syncCamera();
     await waitFrames(1);
+    if (loadingEl) loadingEl.classList.add('yard-ready');
 
     updateCard(64, 'Buffering Locomotive & Track Audio...');
     await this.trainController.snd.waitReady(1800);
@@ -450,6 +597,7 @@ class IndianLocomotiveSimulator {
       loadingEl.classList.remove('is-exiting');
     }
 
+    this.isJourneyLaunching = false;
     if (this.uiManager && this.uiManager.hud) {
       this.uiManager.hud.classList.remove('hidden');
     }
@@ -533,6 +681,7 @@ class IndianLocomotiveSimulator {
 
     if (!this.isPaused) {
       this.elapsedTime += dt;
+      this.applyMenuShowcaseVisibility(false);
       const insideView = this.cameraController.mode === 'cabin' || this.cameraController.mode === 'coach';
       const curveCurv = this.routeManager.curv(this.train.s);
       const speedMps = this.trainController.update(
@@ -569,7 +718,6 @@ class IndianLocomotiveSimulator {
       // 2. SPAD (Passing RED Signal) & Yellow Caution Enforcement (zero forced auto-stop!)
       const trainFrontS = this.train.s + 10;
       const stations = this.routeManager.stations;
-      const terminusSt = stations[stations.length - 1];
       const previousFrontS = Number.isFinite(this.lastSignalCheckFrontS) ? this.lastSignalCheckFrontS : trainFrontS;
       if (!this.isDerailed && trainFrontS > previousFrontS) {
         for (const signal of this.stationManager.trackSignals) {
@@ -687,13 +835,13 @@ class IndianLocomotiveSimulator {
         this.overspeedBeepCooldown = 0;
       }
 
-      // Modest XP for sustained safe driving, once per full minute (no rapid farming).
+      // Balanced safe-driving XP: a reward every 30 seconds while driving safely (not exploitable while stopped).
       if (!this.isDerailed && !this.overspeedActive && Math.abs(this.trainController.speedKmh) >= 10 && Math.abs(this.trainController.speedKmh) <= currentLimit + 1 && !this.trainController.emergencyBrake) {
         this.safeDriveRewardTimer += dt;
-        if (this.safeDriveRewardTimer >= 60) {
-          this.safeDriveRewardTimer -= 60;
-          this.careerManager.awardXp(15);
-          this.uiManager.setAdvisory('Safe driving bonus • +15 XP', 2600);
+        if (this.safeDriveRewardTimer >= 30) {
+          this.safeDriveRewardTimer -= 30;
+          this.careerManager.awardXp(20);
+          this.uiManager.setAdvisory('Safe driving bonus • +20 XP', 2600);
         }
       } else { this.safeDriveRewardTimer = 0; }
 
@@ -771,8 +919,22 @@ class IndianLocomotiveSimulator {
         }
       }
 
-      if (telemetry.nextStation && telemetry.nextStation.s - this.train.s > 100 && telemetry.nextStation.s - this.train.s < 900) {
-        this.trainController.announceApproaching(telemetry.nextStation, this.train.getSpec(), this.train.trainType);
+      // 6. Station approaching announcement at ~1.0 km in real route kilometers
+      //    (Route world units s are scaled at ~180 units/km, so 900 units previously fired at ~4-5 km)
+      if (telemetry.nextStation) {
+        const worldDist = telemetry.nextStation.s - this.train.s;
+        const activeRoute = this.routeManager.getActiveRoute();
+        const totalS = stations.length > 1 ? (stations[stations.length - 1].s - stations[0].s) : 0;
+        const worldPerKm = (totalS > 0 && activeRoute?.totalDistanceKm > 0)
+          ? (totalS / activeRoute.totalDistanceKm)
+          : 180;
+        const distToNextKm = Number.isFinite(telemetry.distToNextKm)
+          ? telemetry.distToNextKm
+          : (worldDist / worldPerKm);
+
+        if (distToNextKm <= 1.02 && distToNextKm > 0.18 && worldDist > 30 && absSpeed > 2) {
+          this.trainController.announceApproaching(telemetry.nextStation, this.train.getSpec(), this.train.trainType);
+        }
       }
 
       const camPos = this.cameraController.getPosition();
@@ -821,8 +983,8 @@ class IndianLocomotiveSimulator {
       this.stationManager.update(dt, this.elapsedTime, this.train.s);
 
       const sNow = this.settingsManager.getAll();
-      const dayExp = sNow.sunlightEnabled ? (sNow.sunlightQuality === 'high' ? 1.32 : 1.25) : 1.08;
-      const targetExp = inTunnel ? 0.78 : dayExp;
+      const dayExp = sNow.sunlightEnabled ? (sNow.sunlightQuality === 'high' ? 1.48 : 1.40) : 1.18;
+      const targetExp = inTunnel ? 0.82 : dayExp;
       this.renderer.toneMappingExposure += (targetExp - this.renderer.toneMappingExposure) * Math.min(1, dt * 4);
 
       this.uiManager.update(
@@ -846,11 +1008,24 @@ class IndianLocomotiveSimulator {
     const loadingEl = document.getElementById('loading-screen');
     const isLoadingVisible = Boolean(loadingEl && !loadingEl.classList.contains('hidden'));
     const isMenuVisible = Boolean(this.uiManager && this.uiManager.routeMenu && !this.uiManager.routeMenu.classList.contains('hidden'));
+    const garageEl = document.getElementById('loco-garage-overlay');
+    const isGarageVisible = Boolean(garageEl && !garageEl.classList.contains('hidden'));
 
-    if (isLoadingVisible || isMenuVisible) {
+    if (isLoadingVisible || isMenuVisible || isGarageVisible) {
       if (this.isPaused) {
         this.elapsedTime += dt;
+        if (!this.isJourneyLaunching) {
+          if (this.train.s !== this.menuShowcaseS) {
+            this.train.s = this.menuShowcaseS;
+            this.train.bharatTrain.place(this.routeManager, this.train.s, 1, () => 0, 0);
+            this.environment.updateChunks(this.menuShowcaseS, 24);
+          }
+          this.applyMenuShowcaseVisibility(true);
+        }
         this.environment.update(dt, this.train.s, this.train.getPosition(), 0);
+        if (!this.isJourneyLaunching) {
+          this.applyMenuShowcaseVisibility(true);
+        }
         this.stationManager.update(dt, this.elapsedTime, this.train.s);
       }
       this.updateMenuShowcaseCamera(this.elapsedTime);
@@ -870,6 +1045,22 @@ class IndianLocomotiveSimulator {
 async function bootSimulator() {
   if (window.simApp) return;
 
+  // Best-effort app-like landscape/fullscreen launch. Mobile browsers may require a
+  // user gesture, so failures are intentionally silent and the existing rotate UI remains.
+  try {
+    const rootEl = document.documentElement;
+    if (!document.fullscreenElement && rootEl.requestFullscreen) {
+      const fsRequest = rootEl.requestFullscreen();
+      if (fsRequest && typeof fsRequest.catch === 'function') fsRequest.catch(() => {});
+    }
+  } catch (_) {}
+  try {
+    if (screen.orientation && typeof screen.orientation.lock === 'function') {
+      const lockRequest = screen.orientation.lock('landscape');
+      if (lockRequest && typeof lockRequest.catch === 'function') lockRequest.catch(() => {});
+    }
+  } catch (_) {}
+
   const splashEl = document.getElementById('splash-screen');
   const loadingEl = document.getElementById('loading-screen');
   const progressFill = document.getElementById('loading-progress-fill');
@@ -885,13 +1076,14 @@ async function bootSimulator() {
     displayedPct = Math.max(displayedPct, Math.min(100, Math.round(pct)));
     app.loadingProgress = displayedPct;
     if (progressFill) progressFill.style.width = `${displayedPct}%`;
+    if (loadingEl && displayedPct >= 10) loadingEl.classList.add('yard-ready');
     if (progressBar) progressBar.setAttribute('aria-valuenow', String(displayedPct));
     if (pctEl) pctEl.textContent = `${displayedPct}%`;
     if (statusEl && statusText) statusEl.textContent = statusText;
   };
 
   const splashShownAt = performance.now();
-  const minSplashMs = 1150;
+  const minSplashMs = 2000;
   let splashClosed = false;
 
   const dismissSplash = async () => {
@@ -959,6 +1151,24 @@ async function bootSimulator() {
     await waitMs(440);
     loadingEl.classList.add('hidden');
   }
+}
+
+
+// Delegated tap/click feedback for all buttons, including touch HUD controls.
+if (!window.__locoPilotJellyHandlersInstalled) {
+  window.__locoPilotJellyHandlersInstalled = true;
+  const buttonFromEvent = (event) => event.target?.closest?.('button,[role="button"]');
+  document.addEventListener('pointerdown', (event) => { const el = buttonFromEvent(event); if (el && !el.classList.contains('radial-center-hub')) el.classList.add('is-pressing'); }, {passive:true});
+  const releasePress = (event) => { const el = buttonFromEvent(event); if (el) el.classList.remove('is-pressing'); };
+  document.addEventListener('pointerup', releasePress, {passive:true});
+  document.addEventListener('pointercancel', releasePress, {passive:true});
+  document.addEventListener('click', (event) => {
+    const el = buttonFromEvent(event); if (!el || el.classList.contains('radial-center-hub') || el.disabled) return;
+    const start = el.matches('#start-journey-btn,.start-btn');
+    el.classList.remove('is-jelly-pop','is-start-jelly'); void el.offsetWidth;
+    el.classList.add(start ? 'is-start-jelly' : 'is-jelly-pop');
+    window.setTimeout(() => el.classList.remove('is-jelly-pop','is-start-jelly'), start ? 700 : 520);
+  }, {passive:true});
 }
 
 if (document.readyState === 'loading') {

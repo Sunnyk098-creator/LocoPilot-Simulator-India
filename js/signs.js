@@ -164,19 +164,28 @@ export function makeAtlas() {
 // The big yellow board at the platform ends. Regional script on top outside the Hindi belt.
 export function nameBoardMat(st) {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const g = c.getContext('2d');
-  g.fillStyle = Y; g.fillRect(0, 0, 1024, 512); g.strokeStyle = K; g.lineWidth = 14; g.strokeRect(14, 14, 996, 484);
   const south = ['SR', 'SCR'].includes(st.zone) && st.alt;
   const lines = south ? [st.alt, st.hi, st.name.toUpperCase()] : st.alt ? [st.hi, st.name.toUpperCase(), st.alt] : [st.hi, st.name.toUpperCase()];
-  g.fillStyle = K; g.textAlign = 'center'; g.textBaseline = 'middle';
-  const top = 40, bot = 420, each = (bot - top) / lines.length;
-  lines.forEach((t, i) => {
-    let size = Math.min(each * .78, 150); g.font = `800 ${size}px ${FONT}`;
-    const mw = g.measureText(t).width; if (mw > 930) { size *= 930 / mw; g.font = `800 ${size}px ${FONT}`; }
-    g.fillText(t, 512, top + each * (i + .5));
-  });
-  g.font = `700 34px ${FONT}`; g.fillText(`समुद्र तल से ऊँचाई ${st.msl.toFixed(1)} मी.  ·  M.S.L. ${st.msl.toFixed(1)} m`, 512, 458);
+  const drawText = () => {
+    g.fillStyle = K; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const top = 78, bot = 408, each = (bot - top) / lines.length;
+    lines.forEach((t, i) => {
+      let size = Math.min(each * .76, 138); g.font = `800 ${size}px ${FONT}`;
+      const mw = g.measureText(t).width; if (mw > 900) { size *= 900 / mw; g.font = `800 ${size}px ${FONT}`; }
+      g.fillText(t, 512, top + each * (i + .5));
+    });
+    g.font = `700 30px ${FONT}`; g.fillText(`समुद्र तल से ऊँचाई ${st.msl.toFixed(1)} मी.  ·  M.S.L. ${st.msl.toFixed(1)} m`, 512, 458);
+  };
+  // Lable.png supplies the reusable stylish board artwork; station name text stays dynamic.
+  g.fillStyle = Y; g.fillRect(0, 0, 1024, 512);
+  drawText();
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  return new THREE.MeshLambertMaterial({ map: tex });
+  const material = new THREE.MeshLambertMaterial({ map: tex });
+  const artwork = new Image();
+  artwork.onload = () => { g.clearRect(0, 0, 1024, 512); g.drawImage(artwork, 0, 0, 1024, 512); drawText(); tex.needsUpdate = true; };
+  artwork.onerror = () => {};
+  artwork.src = new URL('../Lable.png', import.meta.url).href;
+  return material;
 }
 
 // wall ads by language: no Telugu boards in Agra. ADS.region is set by the world before each chunk is built.

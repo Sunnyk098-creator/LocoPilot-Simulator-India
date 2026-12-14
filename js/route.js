@@ -269,14 +269,22 @@ export const ROUTE_BRIDGES = [
 
 // Geographical biomes along DLI -> GKP for realistic varied terrain (plains, rolling hills, rocky mountains, river valleys)
 const BIOME_STOPS = [
-  { km: 0,     hillH: 22,  nearHill: 7,  rocky: 0.15, peaks: 0.25, name: 'Delhi Plains & Yamuna Valley' },
-  { km: 45,    hillH: 52,  nearHill: 14, rocky: 0.28, peaks: 0.45, name: 'Green Rolling Countryside' },
-  { km: 140,   hillH: 78,  nearHill: 22, rocky: 0.48, peaks: 0.65, name: 'Shivalik Foothills' },
-  { km: 230,   hillH: 118, nearHill: 34, rocky: 0.72, peaks: 0.88, name: 'Rocky Mountain Valley' },
-  { km: 350,   hillH: 135, nearHill: 38, rocky: 0.82, peaks: 0.95, name: 'High Rocky Hills & Passes' },
-  { km: 460,   hillH: 68,  nearHill: 18, rocky: 0.36, peaks: 0.55, name: 'Lush Terai Hills' },
-  { km: 590,   hillH: 48,  nearHill: 13, rocky: 0.25, peaks: 0.40, name: 'Ghaghara-Rapti Valley' },
-  { km: 724.1, hillH: 60,  nearHill: 16, rocky: 0.32, peaks: 0.52, name: 'Eastern Foothills' }
+  { km: 0,     hillH: 22,  nearHill: 7,  rocky: 0.12, peaks: 0.22, tint: [1.04, 1.00, 0.94], name: 'Delhi Urban Fringe' },
+  { km: 28,    hillH: 30,  nearHill: 9,  rocky: 0.16, peaks: 0.28, tint: [1.05, 1.02, 0.90], name: 'Yamuna Floodplain & Riverside' },
+  { km: 68,    hillH: 42,  nearHill: 12, rocky: 0.22, peaks: 0.35, tint: [1.08, 1.04, 0.82], name: 'Golden Wheat & Mustard Fields' },
+  { km: 112,   hillH: 58,  nearHill: 17, rocky: 0.30, peaks: 0.45, tint: [0.96, 1.08, 0.82], name: 'Sugarcane Countryside' },
+  { km: 158,   hillH: 72,  nearHill: 21, rocky: 0.42, peaks: 0.58, tint: [0.92, 1.08, 0.86], name: 'Western UP Green Farmland' },
+  { km: 205,   hillH: 96,  nearHill: 28, rocky: 0.58, peaks: 0.76, tint: [0.94, 1.04, 0.92], name: 'Shivalik Foothills' },
+  { km: 250,   hillH: 118, nearHill: 34, rocky: 0.72, peaks: 0.88, tint: [0.98, 1.00, 0.98], name: 'Rocky Ridge & Hill Pass' },
+  { km: 302,   hillH: 132, nearHill: 38, rocky: 0.82, peaks: 0.94, tint: [1.02, 0.98, 0.96], name: 'Rocky Upland Valley' },
+  { km: 354,   hillH: 135, nearHill: 38, rocky: 0.84, peaks: 0.96, tint: [1.00, 0.98, 0.94], name: 'High Rocky Hills & Passes' },
+  { km: 408,   hillH: 112, nearHill: 30, rocky: 0.68, peaks: 0.84, tint: [0.92, 1.06, 0.88], name: 'Forest-Covered Hill Belt' },
+  { km: 458,   hillH: 72,  nearHill: 19, rocky: 0.38, peaks: 0.56, tint: [0.88, 1.10, 0.82], name: 'Lush Terai Grasslands' },
+  { km: 510,   hillH: 60,  nearHill: 16, rocky: 0.32, peaks: 0.48, tint: [0.90, 1.08, 0.84], name: 'Terai Sugarcane & Paddy Fields' },
+  { km: 562,   hillH: 52,  nearHill: 14, rocky: 0.28, peaks: 0.42, tint: [0.88, 1.08, 0.90], name: 'Ghaghara River Plains' },
+  { km: 614,   hillH: 48,  nearHill: 13, rocky: 0.24, peaks: 0.38, tint: [0.86, 1.10, 0.90], name: 'River Wetlands & Green Banks' },
+  { km: 668,   hillH: 54,  nearHill: 15, rocky: 0.28, peaks: 0.44, tint: [0.90, 1.08, 0.86], name: 'Eastern Terai Farmland' },
+  { km: 724.1, hillH: 60,  nearHill: 16, rocky: 0.32, peaks: 0.52, tint: [0.92, 1.06, 0.86], name: 'Gorakhpur Green Belt' }
 ];
 
 export const ROUTES_CATALOG = [
@@ -676,6 +684,7 @@ export class RouteManager {
       nearHill: lerp(a.nearHill, b.nearHill, t),
       rocky: lerp(a.rocky, b.rocky, t),
       peaks: lerp(a.peaks, b.peaks, t),
+      tint: [lerp(a.tint[0], b.tint[0], t), lerp(a.tint[1], b.tint[1], t), lerp(a.tint[2], b.tint[2], t)],
       name: t < 0.5 ? a.name : b.name
     };
   }
