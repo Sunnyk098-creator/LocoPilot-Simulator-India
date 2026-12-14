@@ -1,0 +1,22 @@
+LOCOPILOT SIMULATOR INDIA — VISUAL UPGRADE PACKAGE
+
+Updated in this package:
+- Train Services overlay: premium navy/charcoal/gold presentation, clearer service cards,
+  improved spacing, typography, hover/focus feedback, scroll treatment, and mobile layout.
+- Existing Indian village-house procedural asset: added facade framing, window mullions,
+  door detailing, verandah step, and roof-edge fascia without changing placement or footprint.
+- Existing Indian apartment procedural asset: added deterministic rooftop solar-panel,
+  antenna, and service details using the existing seeded random generator.
+- Existing tree library, chunk streaming, density settings, route geometry, stations,
+  rolling stock, train IDs, gameplay logic, and save/progress systems are retained.
+
+Validation:
+- `node --check` passed for all 28 JavaScript files in js/ and server.js.
+- Required entry files and the existing MEMU engine/coach GLB files were verified.
+- A full browser/device runtime session was not performed in this environment.
+
+Route fidelity note:
+Some route selections in the existing project are service/station manifests over a shared
+Northern Corridor preview, not independently modeled geographic corridors. This package
+preserves that behavior and does not invent new track geometry or claim those routes have
+independent geographically accurate scenery.
